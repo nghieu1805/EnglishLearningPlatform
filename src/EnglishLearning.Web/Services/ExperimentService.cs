@@ -1,4 +1,5 @@
-﻿using System.Security.Cryptography;
+﻿
+using System.Security.Cryptography;
 using EnglishLearning.Domain.Entities;
 using EnglishLearning.Domain.Enums;
 using EnglishLearning.Infrastructure.Data;
@@ -6,13 +7,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EnglishLearning.Web.Services;
 
-public class ExperimentService(ApplicationDbContext db)
+public class ExperimentService(ApplicationDbContext db, DemoRequest? demo = null, DemoExperiment? demoExperiment = null)
 {
     public async Task<ExperimentSession?> GetAsync(
         string userId,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+
+        if (demo?.Student is not null) return demo.Require(userId).Session;
 
         return await db.ExperimentSessions
             .AsNoTracking()
@@ -112,16 +115,39 @@ public class ExperimentService(ApplicationDbContext db)
                 "Bạn chưa tạo phiên trải nghiệm.");
         }
 
+        // Chỉ xử lý khi phiên vẫn đang làm quen.
         if (session.Phase != ExperimentPhase.Familiarisation)
         {
             return;
         }
+if (demo?.Student is not null)
+{
+    if (demo.Require(userId).Tasks.Count(task => task.Phase == ExperimentPhase.Familiarisation
+        && task.CompletedAtUtc != null && task.QuizAttemptId != null) < 2)
+        throw new InvalidOperationException("Cần hoàn thành hai quiz làm quen trước khi adaptation.");
+    return; // Normal task completion already performs the transition.
+}
+var completedCount = await db.ExperimentTasks
+    .CountAsync(
+        task =>
+            task.ExperimentSessionId == session.Id &&
+            task.Phase == ExperimentPhase.Familiarisation &&
+            task.CompletedAtUtc != null &&
+            task.QuizAttemptId != null,
+        cancellationToken);
 
-        var needsApproval = RequiresApproval(session.Mode);
+if (completedCount < 2)
+{
+    throw new InvalidOperationException(
+        "Cần hoàn thành hai quiz làm quen trước khi adaptation.");
+}
+
+var needsApproval = RequiresApproval(session.Mode);
+
         var now = DateTime.UtcNow;
 
-        // Dùng cho nút kích hoạt thử trong Development.
-        // Chỉ chuyển trạng thái nếu phiên vẫn đang làm quen.
+        // Chức năng này dành cho kiểm thử trong Development.
+        // Không thay thế luồng adaptation chính thức sau hai quiz.
         await db.ExperimentSessions
             .Where(item =>
                 item.UserId == userId &&
@@ -151,34 +177,48 @@ public class ExperimentService(ApplicationDbContext db)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
 
-        var now = DateTime.UtcNow;
+        if (demo?.Student is not null) { demoExperiment!.Decide(userId, accepted); return; }
 
-        // Chỉ nhóm B/D đang chờ quyết định được Accept/Reject.
-        // Giữ nguyên quyết định đầu tiên nếu gửi lại form.
-        await db.ExperimentSessions
-            .Where(item =>
-                item.UserId == userId &&
-                item.Phase == ExperimentPhase.Adaptation &&
-                item.AdaptationAccepted == null &&
-                (item.Mode == ExperimentMode.B ||
-                 item.Mode == ExperimentMode.D))
-            .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(
-                        item => item.AdaptationAccepted,
-                        (bool?)accepted)
-                    .SetProperty(
-                        item => item.AdaptationApplied,
-                        accepted)
-                    .SetProperty(
-                        item => item.AdaptationAppliedAtUtc,
-                        accepted
-                            ? (DateTime?)now
-                            : null)
-                    .SetProperty(
-                        item => item.Phase,
-                        ExperimentPhase.Measurement),
+        await using var transaction =
+            await db.Database.BeginTransactionAsync(
                 cancellationToken);
+
+        // Chỉ chấp nhận quyết định đầu tiên của phiên B/D
+        // đang thực sự chờ người dùng lựa chọn.
+        var session = await db.ExperimentSessions
+            .SingleOrDefaultAsync(
+                item =>
+                    item.UserId == userId &&
+                    item.Phase == ExperimentPhase.Adaptation &&
+                    item.AdaptationAccepted == null &&
+                    (item.Mode == ExperimentMode.B ||
+                     item.Mode == ExperimentMode.D),
+                cancellationToken);
+
+        if (session is null)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return;
+        }
+
+        // Adaptation log phải được tạo khi hai quiz làm quen
+        // đã hoàn thành và phiên chuyển sang Adaptation.
+        var log = await db.ExperimentAdaptationLogs
+            .SingleOrDefaultAsync(
+                item => item.ExperimentSessionId == session.Id,
+                cancellationToken);
+
+        if (log is null)
+        {
+            throw new InvalidOperationException(
+                "Không tìm thấy adaptation log của phiên.");
+        }
+
+        var now = DateTime.UtcNow;
+        ApplyDecision(session, log, accepted, now);
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     private async Task<ExperimentSession> CreateSessionAsync(
@@ -186,6 +226,8 @@ public class ExperimentService(ApplicationDbContext db)
         ExperimentMode mode,
         CancellationToken cancellationToken)
     {
+        if (demo?.Student is not null) return demoExperiment!.Create(userId, mode);
+
         var userExists = await db.Users.AnyAsync(
             user => user.Id == userId,
             cancellationToken);
@@ -232,4 +274,44 @@ public class ExperimentService(ApplicationDbContext db)
             throw;
         }
     }
+    internal static void ApplyDecision(ExperimentSession session, ExperimentAdaptationLog log, bool accepted, DateTime now)
+    {
+        var submitFixed = IsSubmitFixed(session.Mode);
+
+        // Accept: sử dụng layout được đề xuất.
+        // Reject: giữ layout ban đầu.
+        var afterLayout = accepted
+            ? log.ProposedLayoutJson
+            : log.BeforeLayoutJson;
+
+        // Cập nhật trạng thái phiên.
+        session.AdaptationAccepted = accepted;
+        session.AdaptationApplied = accepted;
+        session.AdaptationAppliedAtUtc =
+            accepted ? now : null;
+        session.Phase = ExperimentPhase.Measurement;
+
+        // Cập nhật adaptation log của chính phiên này.
+        log.UserAccepted = accepted;
+        log.AdaptationApplied = accepted;
+        log.SubmitMoved = accepted && !submitFixed;
+        log.AfterLayoutJson = afterLayout;
+        log.RecordedAtUtc = now;
+
+    }
+
+    internal static ExperimentAdaptationLog NewAdaptationLog(ExperimentSession session, DateTime now)
+    {
+        var approval = RequiresApproval(session.Mode);
+        var fixedSubmit = IsSubmitFixed(session.Mode);
+        var before = System.Text.Json.JsonSerializer.Serialize(new { menuOrder = new[] { "Home", "Dictionary", "Dashboard", "Experiment" }, submitPosition = "bottom" });
+        var proposed = System.Text.Json.JsonSerializer.Serialize(new { menuOrder = new[] { "Experiment", "Dashboard", "Home", "Dictionary" }, submitPosition = fixedSubmit ? "bottom" : "top" });
+        return new ExperimentAdaptationLog
+        {
+            ExperimentSessionId = session.Id, BeforeLayoutJson = before, ProposedLayoutJson = proposed,
+            AfterLayoutJson = approval ? before : proposed, ConfirmationRequired = approval,
+            AdaptationApplied = !approval, SubmitMoved = !approval && !fixedSubmit, RecordedAtUtc = now
+        };
+    }
+
 }

@@ -1,4 +1,104 @@
 @model LoginModel
-@{ViewData["Title"]="Chào mừng trở lại";}
-<section class="auth"><p class="eyebrow">EAPP ACCOUNT</p><h1>Chào mừng trở lại</h1><form method="post" asp-action="Login"><div asp-validation-summary="All" role="alert"></div><label asp-for="Email">Email</label><input asp-for="Email"/><span asp-validation-for="Email"></span>
-<label asp-for="Password">Mật khẩu</label><input asp-for="Password"/><span asp-validation-for="Password"></span><input type="hidden" asp-for="ReturnUrl"/><label><input asp-for="RememberMe"/> Ghi nhớ đăng nhập</label><button class="btn">Chào mừng trở lại</button></form></section>
+@inject EnglishLearning.Web.Services.DemoMode Demo
+
+@{
+    ViewData["Title"] = "Đăng nhập";
+}
+
+<section class="ulearn-login-page">
+    <div class="ulearn-login-layout">
+        <aside class="ulearn-login-intro" aria-label="Giới thiệu ULEARN">
+            <h2>Mỗi từ mới,<br /><span>một bước tiến xa.</span></h2>
+            <p>Học tiếng Anh vui hơn, từng ngày một.</p>
+            <div class="ulearn-login-illustration" aria-hidden="true">
+                <span class="login-sparkle sparkle-one">✦</span>
+                <span class="login-sparkle sparkle-two">✦</span>
+                <div class="login-book book-back"></div>
+                <div class="login-book book-front"><span>ABC</span><small>ENGLISH</small></div>
+                <div class="login-plant">🌱</div>
+                <div class="login-pencil">✏️</div>
+                <div class="login-orbit orbit-one"></div>
+                <div class="login-orbit orbit-two"></div>
+            </div>
+            <div class="ulearn-login-benefit"><span aria-hidden="true">✓</span> Từ vựng phù hợp từng khối lớp</div>
+            <div class="ulearn-login-benefit"><span aria-hidden="true">✓</span> Theo dõi tiến bộ của bạn</div>
+        </aside>
+
+        <div class="ulearn-login-shell">
+            <div class="ulearn-login-card">
+                <a class="ulearn-login-brand" asp-controller="Home" asp-action="Index" aria-label="ULEARN - Trang chủ">
+                    <span class="ulearn-login-brand-text">
+                    </span>
+                </a>
+
+                <h1 class="ulearn-login-title">Chào mừng trở lại!</h1>
+                <p class="ulearn-login-subtitle">Đăng nhập để tiếp tục hành trình học tập.</p>
+
+                <form class="ulearn-login-form" method="post" asp-controller="Account" asp-action="Login">
+                    @Html.AntiForgeryToken()
+                    @if (!ViewData.ModelState.IsValid)
+                    {
+                        <div asp-validation-summary="All" class="ulearn-login-validation" role="alert"></div>
+                    }
+                    <input type="hidden" asp-for="ReturnUrl" />
+
+                    <div class="ulearn-form-group">
+                        <label asp-for="Email" class="ulearn-form-label">Email</label>
+                        <div class="ulearn-input-wrap">
+                            <span class="ulearn-input-icon" aria-hidden="true">@@</span>
+                            <input asp-for="Email" type="email" class="ulearn-form-input" placeholder="Nhập email của bạn" autocomplete="username" />
+                        </div>
+                        <span asp-validation-for="Email" class="ulearn-field-error"></span>
+                    </div>
+
+                    <div class="ulearn-form-group">
+                        <label asp-for="Password" class="ulearn-form-label">Mật khẩu</label>
+                        <div class="ulearn-input-wrap ulearn-password-wrap">
+                            <span class="ulearn-input-icon" aria-hidden="true">&#128274;</span>
+                            <input asp-for="Password" id="ulearn-password" type="password" class="ulearn-form-input" placeholder="Nhập mật khẩu của bạn" autocomplete="current-password" />
+                            <button type="button" class="ulearn-password-toggle" id="ulearn-password-toggle" aria-controls="ulearn-password" aria-label="Hiện mật khẩu" aria-pressed="false">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                        </div>
+                        <span asp-validation-for="Password" class="ulearn-field-error"></span>
+                    </div>
+
+                    <div class="ulearn-login-row">
+                        <label class="ulearn-remember"><input asp-for="RememberMe" /><span>Ghi nhớ đăng nhập</span></label>
+                        <a class="ulearn-forgot-link" asp-controller="Account" asp-action="ForgotPassword">Quên mật khẩu?</a>
+                    </div>
+
+                    <button type="submit" class="ulearn-login-submit">Đăng nhập <span aria-hidden="true">→</span></button>
+
+                    <p class="ulearn-register-prompt">Bạn chưa có tài khoản? <a asp-controller="Account" asp-action="Register">Đăng ký ngay</a></p>
+                </form>
+                @if (Demo.Allows(Context))
+                {
+                    <form class="ulearn-login-form" method="post" asp-controller="Account" asp-action="QuickDemoLogin">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="ulearn-login-submit">Quick Demo Login <span aria-hidden="true">→</span></button>
+                        <p class="ulearn-login-subtitle">Local demo · server memory only · new student each time</p>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (() => {
+            const passwordInput = document.getElementById("ulearn-password");
+            const toggleButton = document.getElementById("ulearn-password-toggle");
+            if (!passwordInput || !toggleButton) return;
+
+            toggleButton.addEventListener("click", () => {
+                const showPassword = passwordInput.type === "password";
+                passwordInput.type = showPassword ? "text" : "password";
+                toggleButton.setAttribute("aria-label", showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu");
+                toggleButton.setAttribute("aria-pressed", String(showPassword));
+            });
+        })();
+    </script>
+}

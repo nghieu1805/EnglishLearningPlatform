@@ -34,9 +34,12 @@
           method="post"
           asp-antiforgery="true"
           class="experiment-quiz-form"
-          data-attempt-token="@token"
-          data-move-submit="@moveSubmit.ToString().ToLowerInvariant()"
-          data-metrics-url="@Url.Action("SaveMetrics", "Quiz")">
+          
+data-demo="@((User.Identity?.AuthenticationType == EnglishLearning.Web.Services.DemoMemory.Scheme).ToString().ToLowerInvariant())"
+data-attempt-token="@token"
+data-move-submit="@moveSubmit.ToString().ToLowerInvariant()"
+data-metrics-url="@Url.Action("SaveMetrics", "Quiz")"
+data-event-url="@Url.Action("LogEvent", "Quiz")">
 
         @if (!string.IsNullOrEmpty(token))
         {

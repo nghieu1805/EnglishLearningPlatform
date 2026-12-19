@@ -1,4 +1,5 @@
-﻿using EnglishLearning.Domain.Enums;
+﻿
+using EnglishLearning.Domain.Enums;
 
 namespace EnglishLearning.Domain.Entities;
 
@@ -17,7 +18,7 @@ public class ExperimentTask
     // Giai đoạn tại thời điểm bắt đầu tác vụ.
     public ExperimentPhase Phase { get; set; }
 
-    // Thứ tự tác vụ trong từng giai đoạn:
+    // Thứ tự tác vụ trong từng giai đoạn.
     // Làm quen: 1 và 2.
     // Đo lường: 1.
     public int TaskNumber { get; set; }
@@ -32,8 +33,14 @@ public class ExperimentTask
 
     public DateTime StartedAtUtc { get; set; } = DateTime.UtcNow;
 
-    // Thời điểm đầu tiên đã chọn đáp án cho tất cả câu hỏi.
+    // Thời điểm UTC cũ, giữ lại để tương thích với dữ liệu hiện có.
     public DateTime? AllQuestionsAnsweredAtUtc { get; set; }
+
+    // Thời gian elapsed trên trình duyệt khi trả lời đủ câu hỏi.
+    public long? AllQuestionsAnsweredElapsedMilliseconds { get; set; }
+
+    // Thời gian elapsed trên trình duyệt khi bắt đầu Submit.
+    public long? SubmitStartedElapsedMilliseconds { get; set; }
 
     // Chỉ ghi khi bài đã được nộp và lưu thành công.
     public DateTime? CompletedAtUtc { get; set; }
@@ -48,7 +55,6 @@ public class ExperimentTask
     public int OldSubmitLocationClickCount { get; set; }
 
     // Số lần thử nộp khi chưa trả lời đủ câu hỏi.
-    // Đây là lỗi thao tác, khác với trả lời sai tiếng Anh.
     public int IncompleteSubmitCount { get; set; }
 
     public int? QuizAttemptId { get; set; }

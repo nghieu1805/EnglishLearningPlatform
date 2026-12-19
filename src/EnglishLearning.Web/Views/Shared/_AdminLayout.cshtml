@@ -3,6 +3,78 @@
 }
 
 <div class="admin-page">
+    <style>
+        .admin-nav {
+            display: flex;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            gap: 10px;
+            margin: 0 0 28px;
+            padding: 16px;
+            border: 1px solid #d9e1d6;
+            border-radius: 14px;
+            background: #fffdf8;
+            box-shadow: 0 5px 18px rgb(29 53 46 / 6%);
+        }
+
+        .admin-nav-link {
+            display: inline-flex;
+            flex: 0 0 auto;
+            min-height: 44px;
+            align-items: center;
+            justify-content: center;
+            padding: 9px 16px;
+            border: 1px solid #d5ded3;
+            border-radius: 9px;
+            background: #f5f7f0;
+            color: #254b3b;
+            font-size: 14px;
+            font-weight: 600;
+            line-height: 1.3;
+            transition: background-color .15s ease, border-color .15s ease,
+                color .15s ease, transform .15s ease;
+        }
+
+        .admin-nav-link:hover {
+            transform: translateY(-1px);
+            border-color: #7e9b76;
+            background: #eaf0df;
+            color: #173e2f;
+            text-decoration: none;
+        }
+
+        .admin-nav-link.active {
+            border-color: #245a44;
+            background: #245a44;
+            color: #fff;
+            box-shadow: 0 2px 6px rgb(36 90 68 / 22%);
+        }
+
+        .admin-nav-link:focus-visible {
+            outline: 3px solid #c17b20;
+            outline-offset: 2px;
+        }
+
+        .admin-nav-link.admin-nav-import {
+            margin-left: auto;
+            border-color: #a8bc72;
+            background: #eef3d7;
+            color: #364c22;
+        }
+
+        .admin-nav-link.admin-nav-import.active {
+            border-color: #607b32;
+            background: #607b32;
+            color: #fff;
+        }
+
+        @@media (max-width: 640px) {
+            .admin-nav { gap: 8px; padding: 12px; }
+            .admin-nav-link { padding-inline: 12px; }
+            .admin-nav-link.admin-nav-import { margin-left: 0; }
+        }
+    </style>
+
     <partial name="~/Views/Admin/_AdminNav.cshtml" />
 
     <main class="admin-content">

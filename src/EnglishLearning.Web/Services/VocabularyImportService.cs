@@ -313,18 +313,6 @@ public class VocabularyImportService(
                 .ToListAsync(
                     cancellationToken);
 
-        var topics =
-            await db.Topics
-                .AsNoTracking()
-                .ToListAsync(
-                    cancellationToken);
-
-        var sources =
-            await db.TopicSources
-                .AsNoTracking()
-                .ToListAsync(
-                    cancellationToken);
-
         var existingWords =
             await db.Vocabularies
                 .AsNoTracking()
@@ -335,6 +323,7 @@ public class VocabularyImportService(
                     TopicId =
                         vocabulary.TopicId!.Value,
 
+                    TopicName = vocabulary.Topic!.Name,
                     vocabulary.Word
                 })
                 .ToListAsync(
@@ -345,6 +334,7 @@ public class VocabularyImportService(
                 .Select(item =>
                     CreateWordKey(
                         item.TopicId,
+                        item.TopicName,
                         item.Word))
                 .ToHashSet(
                     StringComparer.OrdinalIgnoreCase);
@@ -471,43 +461,6 @@ public class VocabularyImportService(
                 continue;
             }
 
-            var topic =
-                topics.FirstOrDefault(item =>
-                    item.GradeId == grade.Id &&
-                    string.Equals(
-                        item.Name,
-                        data.TopicName,
-                        StringComparison.OrdinalIgnoreCase));
-
-            if (topic is null)
-            {
-                row.Errors.Add(
-                    "Không tìm thấy chủ đề trong lớp đã chọn.");
-
-                continue;
-            }
-
-            var source =
-                sources.FirstOrDefault(item =>
-                    item.TopicId == topic.Id &&
-                    string.Equals(
-                        item.Textbook,
-                        data.Textbook,
-                        StringComparison.OrdinalIgnoreCase) &&
-                    string.Equals(
-                        item.Unit,
-                        data.Unit,
-                        StringComparison.OrdinalIgnoreCase));
-
-            if (source is null)
-            {
-                row.Errors.Add(
-                    "Không tìm thấy nguồn SGK/Unit " +
-                    "thuộc đúng chủ đề.");
-
-                continue;
-            }
-
             if (!Enum.TryParse<VocabularyLevel>(
                     data.Level,
                     true,
@@ -554,7 +507,8 @@ public class VocabularyImportService(
 
             string wordKey =
                 CreateWordKey(
-                    topic.Id,
+                    grade.Id,
+                    data.TopicName,
                     data.Word);
 
             if (existingKeys.Contains(wordKey))
@@ -581,24 +535,17 @@ public class VocabularyImportService(
                 .ToListAsync(
                     cancellationToken);
 
-        var topics =
-            await db.Topics
-                .AsNoTracking()
-                .ToListAsync(
-                    cancellationToken);
-
-        var sources =
-            await db.TopicSources
-                .AsNoTracking()
-                .ToListAsync(
-                    cancellationToken);
-
         await using var transaction =
             await db.Database.BeginTransactionAsync(
                 cancellationToken);
 
         try
         {
+            var topicCache = new Dictionary<string, Topic>(
+                StringComparer.OrdinalIgnoreCase);
+            var sourceCache = new Dictionary<string, TopicSource>(
+                StringComparer.OrdinalIgnoreCase);
+
             foreach (var row in result.Rows)
             {
                 var data = row.Data;
@@ -612,25 +559,70 @@ public class VocabularyImportService(
                     grades.Single(item =>
                         item.Number == gradeNumber);
 
-                var topic =
-                    topics.Single(item =>
-                        item.GradeId == grade.Id &&
-                        string.Equals(
-                            item.Name,
-                            data.TopicName,
-                            StringComparison.OrdinalIgnoreCase));
+                string topicKey = CreateTopicKey(
+                    grade.Id,
+                    data.TopicName);
 
-                var source =
-                    sources.Single(item =>
-                        item.TopicId == topic.Id &&
-                        string.Equals(
-                            item.Textbook,
-                            data.Textbook,
-                            StringComparison.OrdinalIgnoreCase) &&
-                        string.Equals(
-                            item.Unit,
-                            data.Unit,
-                            StringComparison.OrdinalIgnoreCase));
+                if (!topicCache.TryGetValue(
+                        topicKey,
+                        out var topic))
+                {
+                    topic = await db.Topics
+                        .FirstOrDefaultAsync(item =>
+                            item.GradeId == grade.Id &&
+                            item.Name == data.TopicName,
+                            cancellationToken);
+
+                    if (topic is null)
+                    {
+                        topic = new Topic
+                        {
+                            GradeId = grade.Id,
+                            Name = data.TopicName,
+                            IsPublished = true
+                        };
+
+                        db.Topics.Add(topic);
+                        await db.SaveChangesAsync(
+                            cancellationToken);
+                    }
+
+                    topicCache[topicKey] = topic;
+                }
+
+                string sourceKey = CreateSourceKey(
+                    topic.Id,
+                    data.Textbook,
+                    data.Unit);
+
+                if (!sourceCache.TryGetValue(
+                        sourceKey,
+                        out var source))
+                {
+                    source = await db.TopicSources
+                        .FirstOrDefaultAsync(item =>
+                            item.TopicId == topic.Id &&
+                            item.Textbook == data.Textbook &&
+                            item.Unit == data.Unit,
+                            cancellationToken);
+
+                    if (source is null)
+                    {
+                        source = new TopicSource
+                        {
+                            TopicId = topic.Id,
+                            Textbook = data.Textbook,
+                            OriginalTopicName = data.TopicName,
+                            Unit = data.Unit
+                        };
+
+                        db.TopicSources.Add(source);
+                        await db.SaveChangesAsync(
+                            cancellationToken);
+                    }
+
+                    sourceCache[sourceKey] = source;
+                }
 
                 Enum.TryParse<VocabularyLevel>(
                     data.Level,
@@ -795,11 +787,29 @@ public class VocabularyImportService(
 
     private static string CreateWordKey(
         int topicId,
+        string topicName,
         string word)
     {
         return topicId +
                "|" +
+               topicName.Trim().ToUpperInvariant() +
+               "|" +
                word.Trim().ToUpperInvariant();
+    }
+
+    private static string CreateTopicKey(
+        int gradeId,
+        string topicName)
+    {
+        return gradeId + "|" + topicName.Trim();
+    }
+
+    private static string CreateSourceKey(
+        int topicId,
+        string textbook,
+        string unit)
+    {
+        return topicId + "|" + textbook.Trim() + "|" + unit.Trim();
     }
 
     private static void ValidateRequired(

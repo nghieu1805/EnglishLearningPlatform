@@ -308,10 +308,8 @@
                             <td>@percentage%</td>
 
                             <td>
-                                @attempt.SubmittedAtUtc
-                                .ToString(
-                                "dd/MM/yyyy HH:mm")
-                                UTC
+                                @(attempt.SubmittedAtUtc.AddHours(7)
+                                    .ToString("dd/MM/yyyy HH:mm"))
                             </td>
 
                             <td>

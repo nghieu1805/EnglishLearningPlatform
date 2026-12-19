@@ -1,4 +1,4 @@
-﻿@model System.Collections.Generic.List<EnglishLearning.Web.ViewModels.ExperimentResultViewModel>
+@model System.Collections.Generic.List<EnglishLearning.Web.ViewModels.ExperimentResultViewModel>
 @using System.Globalization
 
 @{
@@ -6,6 +6,7 @@
 
     string selectedMode =
         ViewData["SelectedMode"] as string ?? "";
+    string selectedRange = ViewData["SelectedRange"] as string ?? "All";
 
     int completedCount =
         Model.Count(item => item.MeasurementCompleted);
@@ -53,6 +54,14 @@
                     }
                 </select>
             </div>
+            <div>
+                <label for="range" class="form-label">Phạm vi phiên</label>
+                <select id="range" name="range" class="form-select">
+                    <option value="All" selected="@(selectedRange == "All")">Tất cả</option>
+                    <option value="Legacy" selected="@(selectedRange == "Legacy")">Phiên 1–41</option>
+                    <option value="Recent" selected="@(selectedRange == "Recent")">Phiên từ 42 trở đi</option>
+                </select>
+            </div>
 
             <button type="submit" class="btn">
                 Lọc kết quả
@@ -61,8 +70,16 @@
             <a asp-controller="ExperimentResults"
                asp-action="ExportCsv"
                asp-route-mode="@selectedMode"
+               asp-route-range="@selectedRange"
                class="btn secondary">
                 Xuất CSV
+            </a>
+            <a asp-controller="ExperimentResults"
+               asp-action="ExportReadableSurveyCsv"
+               asp-route-mode="@selectedMode"
+               asp-route-range="@selectedRange"
+               class="btn secondary">
+                Readable Survey CSV
             </a>
         </div>
     </form>
@@ -121,10 +138,23 @@ else
                         <th scope="col">Đủ đáp án → nộp (s)</th>
                         <th scope="col">Bấm vị trí cũ</th>
                         <th scope="col">Nộp thiếu</th>
-                        <th scope="col">P1</th>
-                        <th scope="col">P2</th>
-                        <th scope="col">S1</th>
-                        <th scope="col">S2</th>
+                        <th scope="col">MC1</th>
+                        <th scope="col">MC2</th>
+                        <th scope="col">Q1</th>
+                        <th scope="col">Q2</th>
+                        <th scope="col">Q3</th>
+                        <th scope="col">Q4</th>
+                        <th scope="col">Q5</th>
+                        <th scope="col">Q6</th>
+                        <th scope="col">Q7</th>
+                        <th scope="col">Q8</th>
+                        <th scope="col">Q9</th>
+                        <th scope="col">Q10</th>
+                        <th scope="col">Q11</th>
+                        <th scope="col">Q12</th>
+                        <th scope="col">Q13</th>
+                        <th scope="col">Q14</th>
+                        <th scope="col">Q15</th>
                         <th scope="col">Khảo sát</th>
                         <th scope="col">Góp ý</th>
                     </tr>
@@ -182,21 +212,23 @@ else
                                 @(item.IncompleteSubmitCount?.ToString() ?? "—")
                             </td>
 
-                            <td>
-                                @(item.PredictabilityRating?.ToString() ?? "—")
-                            </td>
-
-                            <td>
-                                @(item.SubmitFindabilityRating?.ToString() ?? "—")
-                            </td>
-
-                            <td>
-                                @(item.LayoutSatisfactionRating?.ToString() ?? "—")
-                            </td>
-
-                            <td>
-                                @(item.OverallSatisfactionRating?.ToString() ?? "—")
-                            </td>
+                            <td>@(item.Mc1Answer.HasValue ? item.Mc1Answer.Value switch { 1 => "Có thay đổi", 2 => "Không thay đổi", _ => "Không chắc chắn" } : "—")</td>
+                            <td>@(item.Mc2Answer.HasValue ? item.Mc2Answer.Value switch { 1 => "Có", 2 => "Không", _ => "Không nhớ / Không chắc chắn" } : "—")</td>
+                            <td>@(item.Q1Rating?.ToString() ?? "—")</td>
+                            <td>@(item.Q2Rating?.ToString() ?? "—")</td>
+                            <td>@(item.Q3Rating?.ToString() ?? "—")</td>
+                            <td>@(item.Q4Rating?.ToString() ?? "—")</td>
+                            <td>@(item.Q5Rating?.ToString() ?? "—")</td>
+                            <td>@(item.Q6Rating?.ToString() ?? "—")</td>
+                            <td>@(item.Q7Rating?.ToString() ?? "—")</td>
+                            <td>@(item.Q8Rating?.ToString() ?? "—")</td>
+                            <td>@(item.Q9Rating?.ToString() ?? "—")</td>
+                            <td>@(item.Q10Rating?.ToString() ?? "—")</td>
+                            <td>@(item.Q11Rating?.ToString() ?? "—")</td>
+                            <td>@(item.Q12Rating?.ToString() ?? "—")</td>
+                            <td>@(item.Q13Rating?.ToString() ?? "—")</td>
+                            <td>@(item.Q14Rating?.ToString() ?? "—")</td>
+                            <td>@(item.Q15Rating?.ToString() ?? "—")</td>
 
                             <td>
                                 @(item.SurveySubmitted ? "Đã gửi" : "Chưa gửi")
@@ -214,10 +246,7 @@ else
         </div>
 
         <p class="mt-3">
-            <strong>P1:</strong> Dễ dự đoán vị trí chức năng.
-            <strong>P2:</strong> Dễ tìm nút nộp.
-            <strong>S1:</strong> Hài lòng với bố cục.
-            <strong>S2:</strong> Hài lòng với trải nghiệm.
+            Q1–Q15 là điểm Likert từ 1 đến 5.
         </p>
     </div>
 }

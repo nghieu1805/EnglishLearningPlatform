@@ -45,6 +45,41 @@
     }
 </form>
 
+@if (Model.GradeName is not null)
+{
+    <section class="vocabulary-section dictionary-grade-vocabulary">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">TỪ VỰNG THEO LỚP ĐÃ CHỌN</p>
+                <h2>Từ vựng @Model.GradeName</h2>
+            </div>
+            <span class="tag">@Model.GradeVocabulary.Count từ</span>
+        </div>
+
+        @if (Model.GradeVocabulary.Count == 0)
+        {
+            <div class="empty">
+                Chưa có từ vựng được xuất bản cho lớp này.
+                Hãy kiểm tra lớp đã chọn trong hồ sơ của bạn.
+            </div>
+        }
+        else
+        {
+            <div class="cards dictionary-results">
+                @foreach (var vocabulary in Model.GradeVocabulary)
+                {
+                    <div class="dictionary-result">
+                        <div class="dictionary-source">
+                            <span class="tag">@vocabulary.Topic?.Name</span>
+                        </div>
+                        <partial name="_Word" model="vocabulary" />
+                    </div>
+                }
+            </div>
+        }
+    </section>
+}
+
 @if (!string.IsNullOrWhiteSpace(
     Model.ErrorMessage))
 {

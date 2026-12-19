@@ -45,6 +45,11 @@
             Luyện flashcard
         </a>
 
+        <a class="btn secondary"
+           href="#vocabulary">
+            Xem từ vựng
+        </a>
+
         @foreach (var exercise in Model.Exercises)
         {
             <a class="btn secondary"
@@ -64,7 +69,7 @@
     }
     else
     {
-        <section class="vocabulary-section">
+        <section class="vocabulary-section" id="vocabulary">
             <div class="section-heading">
                 <div>
                     <p class="eyebrow">CORE VOCABULARY</p>

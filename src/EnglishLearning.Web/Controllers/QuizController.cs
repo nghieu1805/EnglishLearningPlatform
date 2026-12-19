@@ -20,7 +20,7 @@ public class QuizController(
     ILearningRepository repository,
     ExperimentService experimentService,
     ExperimentTaskService experimentTaskService,
-    ApplicationDbContext db) : Controller
+    ApplicationDbContext db, DemoRequest? demo = null) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Take(
@@ -233,84 +233,132 @@ public class QuizController(
     }
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> SaveMetrics(
+public async Task<IActionResult> SaveMetrics(
     Guid attemptToken,
-    DateTimeOffset? allQuestionsAnsweredAtUtc,
+    long? allQuestionsAnsweredElapsedMilliseconds,
+    long? submitStartedElapsedMilliseconds,
     int oldSubmitLocationClickCount,
     int incompleteSubmitCount,
     CancellationToken cancellationToken)
+{
+    var userId = User.FindFirstValue(
+        ClaimTypes.NameIdentifier);
+
+    if (string.IsNullOrWhiteSpace(userId))
     {
-        var userId = User.FindFirstValue(
-            ClaimTypes.NameIdentifier);
+        return Challenge();
+    }
 
-        if (string.IsNullOrWhiteSpace(userId))
-        {
-            return Challenge();
-        }
+    const long maxElapsedMilliseconds = 86_400_000; // 24 giờ
+    const int maxCounter = 100_000;
 
-        if (!ModelState.IsValid ||
-            attemptToken == Guid.Empty ||
-            oldSubmitLocationClickCount < 0 ||
-            incompleteSubmitCount < 0 ||
-            oldSubmitLocationClickCount > 100000 ||
-            incompleteSubmitCount > 100000)
-        {
-            return BadRequest("Dữ liệu thao tác không hợp lệ.");
-        }
+    if (!ModelState.IsValid ||
+        attemptToken == Guid.Empty ||
+        oldSubmitLocationClickCount < 0 ||
+        incompleteSubmitCount < 0 ||
+        oldSubmitLocationClickCount > maxCounter ||
+        incompleteSubmitCount > maxCounter ||
+        (allQuestionsAnsweredElapsedMilliseconds.HasValue &&
+         (allQuestionsAnsweredElapsedMilliseconds.Value < 0 ||
+          allQuestionsAnsweredElapsedMilliseconds.Value >
+              maxElapsedMilliseconds)) ||
+        (submitStartedElapsedMilliseconds.HasValue &&
+         (submitStartedElapsedMilliseconds.Value < 0 ||
+          submitStartedElapsedMilliseconds.Value >
+              maxElapsedMilliseconds)) ||
+        (allQuestionsAnsweredElapsedMilliseconds.HasValue &&
+         submitStartedElapsedMilliseconds.HasValue &&
+         submitStartedElapsedMilliseconds.Value <
+             allQuestionsAnsweredElapsedMilliseconds.Value))
+    {
+        return BadRequest("Dữ liệu thao tác không hợp lệ.");
+    }
 
-        var task = await experimentTaskService.GetOwnedAsync(
-            userId,
-            attemptToken,
-            cancellationToken);
+    var task = await experimentTaskService.GetOwnedAsync(
+        userId,
+        attemptToken,
+        cancellationToken);
 
-        if (task is null)
-        {
-            return NotFound();
-        }
+    if (task is null)
+    {
+        return NotFound();
+    }
 
-        if (task.CompletedAtUtc.HasValue)
-        {
-            return NoContent();
-        }
-
-        var answeredAt = allQuestionsAnsweredAtUtc?.UtcDateTime;
-        var now = DateTime.UtcNow;
-
-        if (answeredAt.HasValue &&
-            (answeredAt.Value < task.StartedAtUtc ||
-             answeredAt.Value > now))
-        {
-            return BadRequest(
-                "Thời điểm thao tác không hợp lệ. Kiểm tra đồng hồ thiết bị.");
-        }
-
-        var oldClicks = task.SubmitMoved
-            ? oldSubmitLocationClickCount
-            : 0;
-
-        await db.ExperimentTasks
-            .Where(item =>
-                item.Id == task.Id &&
-                item.CompletedAtUtc == null)
-            .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(
-                        item => item.AllQuestionsAnsweredAtUtc,
-                        item => item.AllQuestionsAnsweredAtUtc ?? answeredAt)
-                    .SetProperty(
-                        item => item.OldSubmitLocationClickCount,
-                        item => item.OldSubmitLocationClickCount > oldClicks
-                            ? item.OldSubmitLocationClickCount
-                            : oldClicks)
-                    .SetProperty(
-                        item => item.IncompleteSubmitCount,
-                        item => item.IncompleteSubmitCount > incompleteSubmitCount
-                            ? item.IncompleteSubmitCount
-                            : incompleteSubmitCount),
-                cancellationToken);
-
+    if (task.CompletedAtUtc.HasValue)
+    {
         return NoContent();
     }
+
+    // Chỉ tính click vị trí Submit cũ khi Submit thực sự di chuyển.
+    var oldClicks = task.SubmitMoved
+        ? oldSubmitLocationClickCount
+        : 0;
+
+    if (demo?.Student is not null)
+    {
+        task.AllQuestionsAnsweredElapsedMilliseconds ??= allQuestionsAnsweredElapsedMilliseconds;
+        task.SubmitStartedElapsedMilliseconds ??= submitStartedElapsedMilliseconds;
+        task.OldSubmitLocationClickCount = Math.Max(task.OldSubmitLocationClickCount, oldClicks);
+        task.IncompleteSubmitCount = Math.Max(task.IncompleteSubmitCount, incompleteSubmitCount);
+        return NoContent();
+    }
+
+    // Không so sánh elapsed time của trình duyệt với đồng hồ server.
+    // Chỉ lưu mốc đầu tiên và giữ bộ đếm lớn nhất đã nhận được.
+    await db.ExperimentTasks
+        .Where(item =>
+            item.Id == task.Id &&
+            item.CompletedAtUtc == null)
+        .ExecuteUpdateAsync(
+            setters => setters
+                .SetProperty(
+                    item => item.AllQuestionsAnsweredElapsedMilliseconds,
+                    item => item.AllQuestionsAnsweredElapsedMilliseconds
+                        ?? allQuestionsAnsweredElapsedMilliseconds)
+                .SetProperty(
+                    item => item.SubmitStartedElapsedMilliseconds,
+                    item => item.SubmitStartedElapsedMilliseconds
+                        ?? submitStartedElapsedMilliseconds)
+                .SetProperty(
+                    item => item.OldSubmitLocationClickCount,
+                    item => item.OldSubmitLocationClickCount > oldClicks
+                        ? item.OldSubmitLocationClickCount
+                        : oldClicks)
+                .SetProperty(
+                    item => item.IncompleteSubmitCount,
+                    item => item.IncompleteSubmitCount >
+                            incompleteSubmitCount
+                        ? item.IncompleteSubmitCount
+                        : incompleteSubmitCount),
+            cancellationToken);
+
+    return NoContent();
+}
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public IActionResult LogEvent(Guid attemptToken, Guid eventId, string eventType,
+        long? clientElapsedMilliseconds, string? layoutState)
+    {
+        var student = demo?.Student;
+        if (student is null) return NotFound();
+        if (!ModelState.IsValid || eventId == Guid.Empty || attemptToken == Guid.Empty
+            || eventType is not ("page_refresh" or "answer_changed" or "incomplete_submit" or "wrong_target_click" or "submit_started")
+            || clientElapsedMilliseconds is < 0 or > 86_400_000 || layoutState?.Length > 100)
+            return BadRequest();
+        var task = student.Tasks.SingleOrDefault(item => item.AttemptToken == attemptToken);
+        if (task is null) return NotFound();
+        if (student.Events.Any(item => item.EventId == eventId)) return NoContent();
+        if (student.Events.Count >= 10_000) return StatusCode(429);
+        student.Events.Add(new EnglishLearning.Domain.Entities.ExperimentEvent
+        {
+            Id = student.Events.Count + 1, EventId = eventId, ExperimentTaskId = task.Id,
+            ExperimentTask = task, EventType = eventType, ClientElapsedMilliseconds = clientElapsedMilliseconds,
+            LayoutState = task.SubmitMoved ? "submit_moved" : "submit_fixed", OccurredAtUtc = DateTime.UtcNow
+        });
+        return NoContent();
+    }
+
     private async Task<int?> SubmitExperimentQuizAsync(
         int quizId,
         string userId,
@@ -318,6 +366,29 @@ public class QuizController(
         Guid attemptToken,
         CancellationToken cancellationToken)
     {
+        if (demo?.Student is not null)
+        {
+            var demoTask = await experimentTaskService.GetOwnedAsync(userId, attemptToken, cancellationToken);
+            if (demoTask is null || demoTask.ExerciseId != quizId)
+                throw new InvalidOperationException("Không tìm thấy tác vụ hợp lệ.");
+            if (demoTask.CompletedAtUtc.HasValue) return demoTask.QuizAttemptId;
+            var demoSession = await experimentService.GetAsync(userId, cancellationToken);
+            if (demoSession is null || demoSession.Phase != demoTask.Phase)
+                throw new InvalidOperationException("Giai đoạn đã thay đổi. Hãy quay lại phiên trải nghiệm.");
+            var demoResult = await quizService.SubmitAsync(quizId, userId, selections);
+            if (demoResult.HasValue)
+            {
+                await experimentTaskService.CompleteAsync(userId, attemptToken, demoResult.Value, cancellationToken);
+                var student = demo.Require(userId);
+                student.Events.Add(new EnglishLearning.Domain.Entities.ExperimentEvent
+                {
+                    Id = student.Events.Count + 1, ExperimentTaskId = demoTask.Id, ExperimentTask = demoTask,
+                    EventType = "successful_submit", OccurredAtUtc = DateTime.UtcNow,
+                    LayoutState = demoTask.SubmitMoved ? "submit_moved" : "submit_fixed"
+                });
+            }
+            return demoResult;
+        }
         await using var transaction =
             await db.Database.BeginTransactionAsync(cancellationToken);
 

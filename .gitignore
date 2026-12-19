@@ -11,3 +11,33 @@ appsettings.Production.json
 # Database backups
 backups/*.sql
 backups/*.gz
+# Build and cache
+**/bin/
+**/obj/
+.vs/
+**/node_modules/
+**/TestResults/
+
+# Generated artifacts and backups
+**/artifacts/
+**/backups/
+*.backup
+*.backup.cs
+*.backup2.cs
+*.before-fix.cs
+*.bak
+*.zip
+*.log
+
+# Temporary source exports
+/Code_Experiment_Text.txt
+/Code_UI_And_CSS.txt
+/Code_Views_And_Quiz.txt
+/QUICK-DEMO-REPORT.txt
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pfx
+*.key

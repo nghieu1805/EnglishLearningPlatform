@@ -3,12 +3,12 @@
     ViewData["Title"] = "Học tiếng Anh theo lớp";
     var levels = new[]
     {
-        (Id: "primary", Title: "Tiểu học", Range: "Lớp 1 – Lớp 5", Min: 1, Max: 5, Icon: "🎒"),
-        (Id: "secondary", Title: "Trung học cơ sở", Range: "Lớp 6 – Lớp 9", Min: 6, Max: 9, Icon: "📚"),
-        (Id: "highschool", Title: "Trung học phổ thông", Range: "Lớp 10 – Lớp 12", Min: 10, Max: 12, Icon: "🎓")
+        new { Id = "primary", Title = "Tiểu học", Range = "Lớp 1 – Lớp 5", Min = 1, Max = 5, Icon = "🎒" },
+        new { Id = "secondary", Title = "Trung học cơ sở", Range = "Lớp 6 – Lớp 9", Min = 6, Max = 9, Icon = "📚" },
+        new { Id = "highschool", Title = "Trung học phổ thông", Range = "Lớp 10 – Lớp 12", Min = 10, Max = 12, Icon = "🎓" }
     };
-
 }
+
 <section class="ulearn-hero">
     <div class="ulearn-hero-inner">
         <div class="ulearn-hero-content">
@@ -60,38 +60,44 @@
 
             </div>
         </div>
-       
-        
     </div>
 </section>
 
-    <section class="ulearn-grades" id="grades" aria-labelledby="grades-title">
-        <div class="ulearn-section-title"><div><p class="ulearn-eyebrow">CHỌN ĐIỂM BẮT ĐẦU</p><h2 id="grades-title">Lớp học của bạn</h2></div><span>12 lớp · 3 cấp học</span></div>
-        <div class="ulearn-level-grid">
-            @foreach (var level in levels)
-            {
-                <a class="ulearn-level-card" href="#@level.Id">
-                    <span class="ulearn-level-icon" aria-hidden="true">@level.Icon</span>
-                    <span class="ulearn-level-copy"><strong>@level.Title</strong><small>@level.Range</small></span>
-                    <span class="ulearn-level-arrow" aria-hidden="true">→</span>
-                </a>
-            }
+<section class="ulearn-grades" id="grades" aria-labelledby="grades-title">
+    <div class="ulearn-section-title">
+        <div>
+            <p class="ulearn-eyebrow">CHỌN ĐIỂM BẮT ĐẦU</p>
+            <h2 id="grades-title">Lớp học của bạn</h2>
         </div>
+        <span>12 lớp · 3 cấp học</span>
+    </div>
+
+    <div class="ulearn-level-grid">
         @foreach (var level in levels)
         {
-            <section class="ulearn-grade-section" id="@level.Id" aria-labelledby="heading-@level.Id">
-                <h3 id="heading-@level.Id">@level.Title</h3>
-                <div class="ulearn-class-grid">
-                    @foreach (var grade in Model.Where(g => g.Number >= level.Min && g.Number <= level.Max))
-                    {
-                        <a class="ulearn-class-card" asp-controller="Learn" asp-action="Grade" asp-route-id="@grade.Id">
-                            <small>GRADE @grade.Number.ToString("00")</small>
-                            <strong>@grade.Name</strong>
-                            <span>Khám phá chủ đề <span aria-hidden="true">↗</span></span>
-                        </a>
-                    }
-                </div>
-            </section>
+            <a class="ulearn-level-card" href="#@level.Id">
+                <span class="ulearn-level-icon" aria-hidden="true">@level.Icon</span>
+                <span class="ulearn-level-copy"><strong>@level.Title</strong><small>@level.Range</small></span>
+                <span class="ulearn-level-arrow" aria-hidden="true">→</span>
+            </a>
         }
-    </section>
-    <p class="ulearn-content-note">Nội dung theo lớp đang được cập nhật và đối chiếu nguồn học liệu. Một số nội dung hiện có chỉ phục vụ minh họa hoặc kiểm thử.</p>
+    </div>
+
+    @foreach (var level in levels)
+    {
+        <section class="ulearn-grade-section" id="@level.Id" aria-labelledby="heading-@level.Id">
+            <h3 id="heading-@level.Id">@level.Title</h3>
+            <div class="ulearn-class-grid">
+                @foreach (var grade in Model.Where(g => g.Number >= level.Min && g.Number <= level.Max))
+                {
+                    <a class="ulearn-class-card" asp-controller="Learn" asp-action="Grade" asp-route-id="@grade.Id">
+                        <small>GRADE @grade.Number.ToString("00")</small>
+                        <strong>@grade.Name</strong>
+                        <span>Khám phá chủ đề <span aria-hidden="true">↗</span></span>
+                    </a>
+                }
+            </div>
+        </section>
+    }
+</section>
+<p class="ulearn-content-note">Nội dung theo lớp đang được cập nhật và đối chiếu nguồn học liệu. Một số nội dung hiện có chỉ phục vụ minh họa hoặc kiểm thử.</p>

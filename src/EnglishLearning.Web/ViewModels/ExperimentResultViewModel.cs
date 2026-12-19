@@ -6,6 +6,10 @@ public class ExperimentResultViewModel
 {
     public int SessionId { get; set; }
 
+    public string? Email { get; set; }
+
+    public string? DisplayName { get; set; }
+
     // Dùng mã phiên làm mã người tham gia trong bảng kết quả.
     public string ParticipantCode => $"P{SessionId:D4}";
 
@@ -41,13 +45,37 @@ public class ExperimentResultViewModel
     public int? IncompleteSubmitCount { get; set; }
 
     // Dữ liệu khảo sát.
+    public int? Mc1Answer { get; set; }
+
+    public int? Mc2Answer { get; set; }
+
     public int? PredictabilityRating { get; set; }
+
+    public int? Q1Rating { get; set; }
+
+    public int? Q2Rating { get; set; }
+
+    public int? Q3Rating { get; set; }
 
     public int? SubmitFindabilityRating { get; set; }
 
     public int? LayoutSatisfactionRating { get; set; }
 
     public int? OverallSatisfactionRating { get; set; }
+
+    public int? Q4Rating { get; set; }
+
+    public int? Q5Rating { get; set; }
+    public int? Q6Rating { get; set; }
+    public int? Q7Rating { get; set; }
+    public int? Q8Rating { get; set; }
+    public int? Q9Rating { get; set; }
+    public int? Q10Rating { get; set; }
+    public int? Q11Rating { get; set; }
+    public int? Q12Rating { get; set; }
+    public int? Q13Rating { get; set; }
+    public int? Q14Rating { get; set; }
+    public int? Q15Rating { get; set; }
 
     public string? Comment { get; set; }
 
@@ -58,6 +86,18 @@ public class ExperimentResultViewModel
 
     public bool SurveySubmitted =>
         SurveySubmittedAtUtc.HasValue;
+
+    public double? PredictabilityMean => Mean(Q1Rating, Q2Rating, Q3Rating);
+    public double? StabilityMean => Mean(Q4Rating, Q5Rating, Q6Rating);
+    public double? ControlMean => Mean(Q7Rating, Q8Rating, Q9Rating);
+    public double? UsabilityMean => Mean(Q10Rating, Q11Rating, Q12Rating);
+    public double? SatisfactionMean => Mean(Q13Rating, Q14Rating, Q15Rating);
+
+    private static double? Mean(params int?[] ratings)
+    {
+        if (ratings.Any(rating => !rating.HasValue)) return null;
+        return ratings.Average(rating => rating!.Value);
+    }
 
     public double? DurationSeconds =>
         DurationMilliseconds.HasValue

@@ -11,8 +11,27 @@ namespace EnglishLearning.Web.Controllers;
 public class AccountController(
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
-    ILearningRepository repository) : Controller
+    ILearningRepository repository,
+    IWebHostEnvironment environment) : Controller
 {
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> QuickDemoLogin([FromServices] EnglishLearning.Web.Services.DemoMode demo)
+    {
+        if (!demo.Allows(HttpContext))
+            return new ContentResult { StatusCode = 404, ContentType = "text/plain", Content = "Not found." };
+        var memory = HttpContext.RequestServices.GetRequiredService<EnglishLearning.Web.Services.DemoMemory>();
+        memory.Remove(Request.Cookies[EnglishLearning.Web.Services.DemoMemory.Cookie]);
+        var (token, _) = memory.Create();
+        Response.Cookies.Append(EnglishLearning.Web.Services.DemoMemory.Cookie, token, new CookieOptions
+        {
+            HttpOnly = true, SameSite = SameSiteMode.Strict, Secure = Request.IsHttps,
+            IsEssential = true, Path = "/"
+        });
+        await Task.CompletedTask;
+        return RedirectToAction("Index", "Dashboard");
+    }
+
     [HttpGet]
     public IActionResult Register()
     {
@@ -132,6 +151,85 @@ public class AccountController(
         }
 
         return View(model);
+    }
+
+    [HttpGet]
+    public IActionResult ForgotPassword()
+    {
+        return View();
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ForgotPassword(
+        string email,
+        CancellationToken cancellationToken)
+    {
+        email = email?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            ModelState.AddModelError(nameof(email), "Vui lòng nhập email.");
+            return View();
+        }
+
+        var user = await userManager.FindByEmailAsync(email);
+        if (user is not null)
+        {
+            var token = await userManager.GeneratePasswordResetTokenAsync(user);
+            var resetUrl = Url.Action(
+                nameof(ResetPassword),
+                "Account",
+                new { userId = user.Id, token },
+                Request.Scheme);
+
+            // Replace with the configured email sender when email delivery is enabled.
+            if (environment.IsDevelopment() && user.EmailConfirmed)
+            {
+                TempData["PasswordResetLink"] = resetUrl;
+            }
+        }
+
+        TempData["Message"] =
+            "Nếu email thuộc về một tài khoản đã xác nhận, hướng dẫn đặt lại mật khẩu sẽ được gửi.";
+        return RedirectToAction(nameof(ForgotPassword));
+    }
+
+    [HttpGet]
+    public IActionResult ResetPassword(string? userId, string? token)
+    {
+        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(token))
+        {
+            return RedirectToAction(nameof(ForgotPassword));
+        }
+
+        return View(new ResetPasswordModel { UserId = userId, Token = token });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetPassword(ResetPasswordModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        var user = await userManager.FindByIdAsync(model.UserId);
+        if (user is null)
+        {
+            ModelState.AddModelError(string.Empty, "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.");
+            return View(model);
+        }
+
+        var result = await userManager.ResetPasswordAsync(user, model.Token, model.Password);
+        if (!result.Succeeded)
+        {
+            AddIdentityErrors(result);
+            return View(model);
+        }
+
+        TempData["Message"] = "Mật khẩu đã được cập nhật. Bạn có thể đăng nhập.";
+        return RedirectToAction(nameof(Login));
     }
 
     [Authorize]
@@ -271,7 +369,14 @@ public class AccountController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
-        await signInManager.SignOutAsync();
+        var demo = HttpContext.RequestServices.GetRequiredService<EnglishLearning.Web.Services.DemoMode>();
+        if (demo.Enabled)
+        {
+            HttpContext.RequestServices.GetRequiredService<EnglishLearning.Web.Services.DemoMemory>()
+                .Remove(Request.Cookies[EnglishLearning.Web.Services.DemoMemory.Cookie]);
+            Response.Cookies.Delete(EnglishLearning.Web.Services.DemoMemory.Cookie);
+        }
+        else await signInManager.SignOutAsync();
 
         return RedirectToAction(
             "Index",

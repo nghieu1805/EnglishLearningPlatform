@@ -22,6 +22,12 @@ public class LearningRepository(
         return db.Topics
             .AsNoTracking()
             .Include(topic => topic.Sources)
+            .Include(topic => topic.Vocabulary)
+                .ThenInclude(vocabulary => vocabulary.Examples)
+            .Include(topic => topic.Vocabulary)
+                .ThenInclude(vocabulary => vocabulary.Audios)
+            .Include(topic => topic.Vocabulary)
+                .ThenInclude(vocabulary => vocabulary.TopicSource)
             .Where(topic =>
                 topic.GradeId == gradeId &&
                 topic.IsPublished)
