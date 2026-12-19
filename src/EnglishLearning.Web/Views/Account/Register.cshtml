@@ -1,7 +1,91 @@
 @model RegisterModel
-@{ViewData["Title"]="Tạo tài khoản";}
-<section class="auth"><p class="eyebrow">EAPP ACCOUNT</p><h1>Tạo tài khoản</h1><form method="post" asp-action="Register"><div asp-validation-summary="All" role="alert"></div><label asp-for="DisplayName">Họ tên</label><input asp-for="DisplayName"/><span asp-validation-for="DisplayName"></span>
-<label asp-for="Email">Email</label><input asp-for="Email"/><span asp-validation-for="Email"></span>
-<label asp-for="Password">Mật khẩu</label><input asp-for="Password"/><span asp-validation-for="Password"></span>
-<label asp-for="ConfirmPassword">Nhập lại mật khẩu</label><input asp-for="ConfirmPassword"/><span asp-validation-for="ConfirmPassword"></span>
-<label asp-for="CurrentGrade">Lớp hiện tại</label><input asp-for="CurrentGrade"/><span asp-validation-for="CurrentGrade"></span><button class="btn">Tạo tài khoản</button></form></section>
+
+@{
+    ViewData["Title"] = "Tạo tài khoản";
+}
+
+<section class="ulearn-register-page">
+    <div class="ulearn-register-layout">
+        <aside class="ulearn-register-intro" aria-label="Giới thiệu ULEARN">
+            <a class="ulearn-register-brand" asp-controller="Home" asp-action="Index" aria-label="ULEARN - Trang chủ">
+            </a>
+            <h1>Tiếng Anh mở ra<br /><span>những chân trời mới.</span></h1>
+            <p class="ulearn-register-lead">Tạo tài khoản để học từ vựng theo lớp, luyện tập và theo dõi tiến bộ từng ngày.</p>
+
+            <div class="ulearn-register-art" aria-hidden="true">
+                <div class="register-sun"></div>
+                <div class="register-cloud cloud-one"></div>
+                <div class="register-cloud cloud-two"></div>
+                <div class="register-book register-book-back"></div>
+                <div class="register-book register-book-front"><span>ABC</span><small>LET'S LEARN</small></div>
+                <span class="register-pencil">✏️</span>
+                <span class="register-star star-one">✦</span>
+                <span class="register-star star-two">✦</span>
+            </div>
+
+            <div class="ulearn-register-note"><span aria-hidden="true">✓</span> Nội dung phù hợp học sinh Lớp 1–12</div>
+        </aside>
+
+        <div class="ulearn-register-card">
+            <div class="ulearn-register-card-heading">
+                <p class="ulearn-register-step">TÀI KHOẢN HỌC TẬP</p>
+                <h2>Tạo tài khoản</h2>
+                <p>Điền thông tin để bắt đầu học cùng ULEARN.</p>
+            </div>
+
+            <form class="ulearn-register-form" method="post" asp-controller="Account" asp-action="Register">
+                @Html.AntiForgeryToken()
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div asp-validation-summary="All" class="ulearn-register-validation" role="alert"></div>
+                }
+
+                <div class="ulearn-register-field">
+                    <label asp-for="DisplayName">Họ và tên</label>
+                    <input asp-for="DisplayName" autocomplete="name" placeholder="Ví dụ: Nguyễn Minh Anh" />
+                    <span asp-validation-for="DisplayName"></span>
+                </div>
+
+                <div class="ulearn-register-field">
+                    <label asp-for="Email">Email</label>
+                    <input asp-for="Email" type="email" autocomplete="email" placeholder="name@example.com" />
+                    <span asp-validation-for="Email"></span>
+                </div>
+
+                <div class="ulearn-register-field-row">
+                    <div class="ulearn-register-field">
+                        <label asp-for="Password">Mật khẩu</label>
+                        <input asp-for="Password" autocomplete="new-password" placeholder="Ít nhất 8 ký tự" />
+                        <span asp-validation-for="Password"></span>
+                    </div>
+                    <div class="ulearn-register-field">
+                        <label asp-for="ConfirmPassword">Nhập lại mật khẩu</label>
+                        <input asp-for="ConfirmPassword" autocomplete="new-password" placeholder="Nhập lại mật khẩu" />
+                        <span asp-validation-for="ConfirmPassword"></span>
+                    </div>
+                </div>
+
+                <div class="ulearn-register-field ulearn-register-grade">
+                    <label asp-for="CurrentGrade">Bạn đang học lớp nào?</label>
+                    <select asp-for="CurrentGrade">
+                        @for (var grade = 1; grade <= 12; grade++)
+                        {
+                            <option value="@grade">Lớp @grade</option>
+                        }
+                    </select>
+                    <span asp-validation-for="CurrentGrade"></span>
+                    <small>Chúng mình sẽ gợi ý từ vựng phù hợp với khối lớp của bạn.</small>
+                </div>
+
+                <button class="ulearn-register-submit" type="submit">Tạo tài khoản <span aria-hidden="true">→</span></button>
+            </form>
+
+            <p class="ulearn-register-login">Đã có tài khoản? <a asp-controller="Account" asp-action="Login">Đăng nhập</a></p>
+            <p class="ulearn-register-terms">Bằng việc đăng ký, bạn đồng ý sử dụng ULEARN một cách an toàn và tôn trọng.</p>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,4 +1,4 @@
-﻿@model EnglishLearning.Web.ViewModels.ExperimentSurveyViewModel
+@model EnglishLearning.Web.ViewModels.ExperimentSurveyViewModel
 
 @{
     ViewData["Title"] = "Khảo sát sau trải nghiệm";
@@ -16,9 +16,8 @@
 </div>
 
 <div class="word-card">
-    <p>
-        Chọn một mức cho mỗi câu:
-    </p>
+    <p>MC1, MC2 và Q1–Q15 đều cần trả lời.</p>
+    <p>Với mỗi câu Q1–Q15, chọn một mức:</p>
 
     <ol>
         <li>Hoàn toàn không đồng ý</li>
@@ -43,98 +42,146 @@
          class="text-danger"
          role="alert">
     </div>
+    <fieldset class="word-card">
+        <legend>MC1. Trong quá trình thực hiện các bài quiz, vị trí của nút "Nộp bài" có thay đổi không?</legend>
 
-    <div class="word-card">
-        <label asp-for="PredictabilityRating"
-               class="form-label">
-            1. Tôi dễ dự đoán vị trí của các chức năng
-            khi sử dụng giao diện.
+        <label for="mc1-answer-1">
+            <input asp-for="Mc1Answer"
+                   id="mc1-answer-1"
+                   type="radio"
+                   value="1"
+                   required />
+            Có thay đổi
         </label>
 
-        <select asp-for="PredictabilityRating"
-                class="form-select"
-                required>
-            <option value="">— Chọn mức đánh giá —</option>
-            <option value="1">1 — Hoàn toàn không đồng ý</option>
-            <option value="2">2 — Không đồng ý</option>
-            <option value="3">3 — Trung lập</option>
-            <option value="4">4 — Đồng ý</option>
-            <option value="5">5 — Hoàn toàn đồng ý</option>
-        </select>
-
-        <span asp-validation-for="PredictabilityRating"
-              class="text-danger">
-        </span>
-    </div>
-
-    <div class="word-card">
-        <label asp-for="SubmitFindabilityRating"
-               class="form-label">
-            2. Tôi dễ tìm thấy nút nộp bài khi cần.
+        <label for="mc1-answer-2">
+            <input asp-for="Mc1Answer"
+                   id="mc1-answer-2"
+                   type="radio"
+                   value="2" />
+            Không thay đổi
         </label>
 
-        <select asp-for="SubmitFindabilityRating"
-                class="form-select"
-                required>
-            <option value="">— Chọn mức đánh giá —</option>
-            <option value="1">1 — Hoàn toàn không đồng ý</option>
-            <option value="2">2 — Không đồng ý</option>
-            <option value="3">3 — Trung lập</option>
-            <option value="4">4 — Đồng ý</option>
-            <option value="5">5 — Hoàn toàn đồng ý</option>
-        </select>
-
-        <span asp-validation-for="SubmitFindabilityRating"
-              class="text-danger">
-        </span>
-    </div>
-
-    <div class="word-card">
-        <label asp-for="LayoutSatisfactionRating"
-               class="form-label">
-            3. Tôi hài lòng với cách bố trí giao diện
-            trong phiên trải nghiệm.
+        <label for="mc1-answer-3">
+            <input asp-for="Mc1Answer"
+                   id="mc1-answer-3"
+                   type="radio"
+                   value="3" />
+            Không chắc chắn
         </label>
 
-        <select asp-for="LayoutSatisfactionRating"
-                class="form-select"
-                required>
-            <option value="">— Chọn mức đánh giá —</option>
-            <option value="1">1 — Hoàn toàn không đồng ý</option>
-            <option value="2">2 — Không đồng ý</option>
-            <option value="3">3 — Trung lập</option>
-            <option value="4">4 — Đồng ý</option>
-            <option value="5">5 — Hoàn toàn đồng ý</option>
-        </select>
+        <span asp-validation-for="Mc1Answer"
+              class="text-danger"></span>
+    </fieldset>
 
-        <span asp-validation-for="LayoutSatisfactionRating"
-              class="text-danger">
-        </span>
-    </div>
+    <fieldset class="word-card">
+        <legend>MC2. Hệ thống có yêu cầu xác nhận trước khi thay đổi bố cục giao diện không?</legend>
 
-    <div class="word-card">
-        <label asp-for="OverallSatisfactionRating"
-               class="form-label">
-            4. Tôi hài lòng với trải nghiệm thực hiện
-            và nộp bài.
+        <label for="mc2-answer-1">
+            <input asp-for="Mc2Answer"
+                   id="mc2-answer-1"
+                   type="radio"
+                   value="1"
+                   required />
+            Có
         </label>
 
-        <select asp-for="OverallSatisfactionRating"
-                class="form-select"
-                required>
-            <option value="">— Chọn mức đánh giá —</option>
-            <option value="1">1 — Hoàn toàn không đồng ý</option>
-            <option value="2">2 — Không đồng ý</option>
-            <option value="3">3 — Trung lập</option>
-            <option value="4">4 — Đồng ý</option>
-            <option value="5">5 — Hoàn toàn đồng ý</option>
-        </select>
+        <label for="mc2-answer-2">
+            <input asp-for="Mc2Answer"
+                   id="mc2-answer-2"
+                   type="radio"
+                   value="2" />
+            Không
+        </label>
 
-        <span asp-validation-for="OverallSatisfactionRating"
-              class="text-danger">
-        </span>
-    </div>
+        <label for="mc2-answer-3">
+            <input asp-for="Mc2Answer"
+                   id="mc2-answer-3"
+                   type="radio"
+                   value="3" />
+            Không nhớ / Không chắc chắn
+        </label>
 
+        <span asp-validation-for="Mc2Answer"
+              class="text-danger"></span>
+    </fieldset>
+
+
+    @{
+        var fields = new[]
+        {
+            nameof(Model.Q1Rating), nameof(Model.Q2Rating), nameof(Model.Q3Rating),
+            nameof(Model.Q4Rating), nameof(Model.Q5Rating), nameof(Model.Q6Rating),
+            nameof(Model.Q7Rating), nameof(Model.Q8Rating), nameof(Model.Q9Rating),
+            nameof(Model.Q10Rating), nameof(Model.Q11Rating), nameof(Model.Q12Rating),
+            nameof(Model.Q13Rating), nameof(Model.Q14Rating), nameof(Model.Q15Rating)
+        };
+        var prompts = new[]
+        {
+            "Tôi có thể dự đoán vị trí các chức năng cần sử dụng trong bài quiz đo lường.",
+            "Tôi dễ dàng xác định vị trí cần thao tác tiếp theo trên giao diện.",
+            "Cách bố trí các chức năng trong bài quiz đo lường đúng như tôi dự đoán sau các lượt làm quen.",
+            "Vị trí nút \"Nộp bài\" trong bài quiz đo lường đúng như tôi mong đợi từ các lượt quiz làm quen.",
+            "Tôi có thể dễ dàng tìm thấy nút \"Nộp bài\" khi hoàn thành các câu hỏi.",
+            "Tôi nhận thấy vị trí nút \"Nộp bài\" được duy trì ổn định giữa các lượt quiz.",
+            "Tôi nhận biết được khi hệ thống thay đổi cách bố trí giao diện.",
+            "Tôi cảm thấy có quyền kiểm soát đối với những thay đổi về bố cục giao diện.",
+            "Tôi cảm thấy thoải mái với cách hệ thống thực hiện những thay đổi giao diện.",
+            "Tôi có thể dễ dàng di chuyển đến đúng phần cần sử dụng trong bài quiz đo lường.",
+            "Tôi có thể thực hiện các thao tác mà không bị nhầm lẫn giữa các nút hoặc mục trên giao diện.",
+            "Tôi tự tin rằng mình đã thực hiện đúng thao tác nộp bài.",
+            "Tôi cảm thấy quá trình thực hiện bài quiz đo lường trên giao diện này diễn ra thuận lợi.",
+            "Tôi hài lòng với trải nghiệm sử dụng giao diện trong phiên thử nghiệm.",
+            "Tôi muốn tiếp tục sử dụng cách bố trí giao diện này cho những bài quiz tương tự."
+        };
+        var groups = new Dictionary<int, string>
+        {
+            [1] = "Interface Predictability",
+            [4] = "Critical Function Stability",
+            [7] = "User Confirmation & Perceived Control",
+            [10] = "Perceived Task Usability",
+            [13] = "User Satisfaction"
+        };
+    }
+
+    @for (var index = 0; index < prompts.Length; index++)
+    {
+        var question = index + 1;
+        var field = fields[index];
+        if (groups.TryGetValue(question, out var group))
+        {
+            <h2>@group</h2>
+        }
+        var value = (int?)typeof(EnglishLearning.Web.ViewModels.ExperimentSurveyViewModel).GetProperty(field)!.GetValue(Model);
+        <div class="word-card">
+            <p class="form-label" id="q@(question)-prompt">Q@(question). @prompts[index]</p>
+            <div class="likert-options" role="radiogroup" aria-labelledby="q@(question)-prompt">
+                @for (var rating = 1; rating <= 5; rating++)
+                {
+                    var ratingText = rating switch
+                    {
+                        1 => "Hoàn toàn không đồng ý",
+                        2 => "Không đồng ý",
+                        3 => "Trung lập",
+                        4 => "Đồng ý",
+                        _ => "Hoàn toàn đồng ý"
+                    };
+                    var radioId = $"q{question}-rating-{rating}";
+                    <label for="@radioId" class="likert-option">
+                        <input id="@radioId"
+                               type="radio"
+                               name="@field"
+                               value="@rating"
+                               checked="@(value == rating)"
+                               required />
+                        <span class="likert-value">@rating</span>
+                        <span class="likert-label">@ratingText</span>
+                    </label>
+                }
+            </div>
+            <span class="text-danger" data-valmsg-for="@field"></span>
+        </div>
+    }
     <div class="word-card">
         <label asp-for="Comment"
                class="form-label">

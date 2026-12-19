@@ -14,6 +14,10 @@ public class DictionaryPage
 
     public List<Vocabulary> Results { get; set; } = [];
 
+    public List<Vocabulary> GradeVocabulary { get; set; } = [];
+
+    public string? GradeName { get; set; }
+
     public IReadOnlyDictionary<int, LearningStatus> Statuses
     { get; set; } =
         new Dictionary<int, LearningStatus>();

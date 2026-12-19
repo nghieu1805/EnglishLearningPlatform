@@ -1,0 +1,96 @@
+@model EnglishLearning.Web.ViewModels.QuizQuestionImportViewModel
+
+@{
+    ViewData["Title"] = "Import câu hỏi CSV";
+}
+
+<div class="section-heading">
+    <div>
+        <p class="eyebrow">QUIZ QUESTION IMPORT</p>
+        <h1>Import câu hỏi</h1>
+        <p>Quiz: <strong>@Model.ExerciseTitle</strong></p>
+    </div>
+    <a class="btn secondary" asp-action="QuizDetails" asp-route-id="@Model.ExerciseId">
+        ← Quay lại Quiz
+    </a>
+</div>
+
+<section class="word-card">
+    <p>Mỗi dòng tạo một câu hỏi cùng các đáp án. CorrectAnswer là số thứ tự đáp án đúng.</p>
+    <p>File UTF-8, tối đa 5 MB; hỗ trợ từ Answer1 đến Answer10.</p>
+
+    <form asp-action="ImportQuizQuestions" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="ExerciseId" value="@Model.ExerciseId" />
+        <div class="actions">
+            <a class="btn secondary" asp-action="DownloadQuizQuestionTemplate"
+               asp-route-exerciseId="@Model.ExerciseId">Tải CSV mẫu</a>
+        </div>
+        <div>
+            <label for="File">File CSV</label>
+            <input id="File" name="File" type="file" accept=".csv,text/csv" required />
+        </div>
+        <div class="actions">
+            <button class="btn secondary" type="submit" name="Mode" value="preview">Kiểm tra dữ liệu</button>
+            <button class="btn" type="submit" name="Mode" value="import"
+                    onclick="return confirm('Import các câu hỏi và đáp án vào quiz này?');">
+                Import vào Quiz
+            </button>
+        </div>
+    </form>
+</section>
+
+<section class="word-card">
+    <h2>Cấu trúc CSV</h2>
+    <p><code>Prompt,Answer1,Answer2,Answer3,Answer4,CorrectAnswer</code></p>
+    <p>Đáp án để trống ở cuối được bỏ qua. CorrectAnswer bắt đầu từ 1.</p>
+</section>
+
+@if (Model.TotalRows > 0)
+{
+    <div class="admin-statistics">
+        <div class="stat-card"><span class="stat-number">@Model.TotalRows</span><span class="stat-label">Tổng câu hỏi</span></div>
+        <div class="stat-card"><span class="stat-number">@Model.ValidRows</span><span class="stat-label">Hợp lệ</span></div>
+        <div class="stat-card"><span class="stat-number">@Model.ErrorRows</span><span class="stat-label">Lỗi</span></div>
+        <div class="stat-card"><span class="stat-number">@Model.ImportedRows</span><span class="stat-label">Đã import</span></div>
+    </div>
+
+    @if (Model.WasImported)
+    {
+        <div class="alert">Đã import @Model.ImportedRows câu hỏi.</div>
+    }
+    else if (Model.ErrorRows == 0)
+    {
+        <div class="alert">File hợp lệ. Chọn lại file và nhấn Import vào Quiz để xác nhận.</div>
+    }
+    else
+    {
+        <div class="alert">Có dòng lỗi nên chưa import câu hỏi nào.</div>
+    }
+
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Dòng</th><th>Câu hỏi</th><th>Đáp án</th><th>Đúng</th><th>Kết quả</th></tr></thead>
+            <tbody>
+            @foreach (var row in Model.Rows.Take(200))
+            {
+                <tr>
+                    <td>@row.RowNumber</td>
+                    <td>@row.Prompt</td>
+                    <td>@string.Join(" | ", row.Answers)</td>
+                    <td>@row.CorrectAnswer</td>
+                    <td>
+                        @if (row.IsValid)
+                        {
+                            <span class="tag">Hợp lệ</span>
+                        }
+                        else
+                        {
+                            <ul>@foreach (var error in row.Errors) { <li>@error</li> }</ul>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

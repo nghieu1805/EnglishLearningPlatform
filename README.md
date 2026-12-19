@@ -4,6 +4,18 @@ Project C# ASP.NET Core MVC theo README đính kèm. Dùng **MySQL local**, khô
 
 **Bắt đầu bằng [HUONG-DAN-CHAY.md](HUONG-DAN-CHAY.md).** Bản yêu cầu đầy đủ được giữ nguyên tại [README-ORIGINAL.md](README-ORIGINAL.md).
 
+## Chia sẻ ứng dụng qua ngrok
+
+Trên Windows, cài ngrok và xác thực tài khoản một lần theo hướng dẫn tại [ngrok.com](https://ngrok.com/download). Mở PowerShell ở thư mục project và chạy:
+
+```powershell
+.\scripts\start-ngrok.ps1
+```
+
+Script chạy website tại `http://localhost:5000`, đợi endpoint `/health` sẵn sàng rồi mở tunnel. Dùng URL HTTPS `Forwarding` mà ngrok in ra để truy cập từ bên ngoài. Nhấn `Ctrl+C` để đóng tunnel và dừng website. Có thể chọn cổng khác bằng `.\scripts\start-ngrok.ps1 -Port 8080`.
+
+Máy vẫn cần chạy MySQL và cấu hình kết nối database như khi chạy local. Khi chia sẻ URL công khai, chỉ dùng dữ liệu phù hợp để đưa ra ngoài; app vẫn dùng cấu hình môi trường hiện tại.
+
 ## Công nghệ
 
 - .NET 8 / C# 12, ASP.NET Core MVC + Identity.

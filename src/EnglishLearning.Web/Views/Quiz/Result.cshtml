@@ -28,11 +28,34 @@
         </div>
     </div>
     <div class="actions">
-        <a asp-controller="Experiment"
-           asp-action="Index"
-           class="btn">
-            Tiếp tục phiên trải nghiệm
-        </a>
+        @switch (ViewData["ExperimentNextAction"] as string)
+        {
+            case "Assignment02":
+                <a asp-controller="Quiz" asp-action="Take" asp-route-id="13" class="btn">
+                    Tiếp tục — Assignment 02
+                </a>
+                break;
+            case "Assignment03":
+                <a asp-controller="Quiz" asp-action="Take" asp-route-id="14" class="btn">
+                    Tiếp tục — Assignment 03
+                </a>
+                break;
+            case "Adaptation":
+                <a asp-controller="Experiment" asp-action="Index" class="btn">
+                    Tiếp tục — quyết định adaptation
+                </a>
+                break;
+            case "Survey":
+                <a asp-controller="ExperimentSurvey" asp-action="Index" class="btn">
+                    Hoàn thành — Khảo sát sau trải nghiệm
+                </a>
+                break;
+            default:
+                <a asp-controller="Experiment" asp-action="Index" class="btn">
+                    Tiếp tục phiên trải nghiệm
+                </a>
+                break;
+        }
     </div>
     <section class="word-card">
         <p class="eyebrow">

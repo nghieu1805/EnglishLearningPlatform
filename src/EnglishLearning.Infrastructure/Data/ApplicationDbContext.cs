@@ -70,12 +70,18 @@ public class ApplicationDbContext(
         Set<ExperimentSession>();
     public DbSet<ExperimentTask> ExperimentTasks =>
     Set<ExperimentTask>();
+public DbSet<ExperimentEvent> ExperimentEvents =>
+    Set<ExperimentEvent>();
+public DbSet<ExperimentAdaptationLog> ExperimentAdaptationLogs =>
+    Set<ExperimentAdaptationLog>();
     protected override void OnModelCreating(
         ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         ConfigureExperimentSurvey(builder);
         ConfigureExperimentTask(builder);
+ConfigureExperimentEvent(builder);
+ConfigureExperimentAdaptationLog(builder);
         ConfigureGrade(builder);
         ConfigureTopic(builder);
         ConfigureTopicSource(builder);
@@ -300,4 +306,57 @@ public class ApplicationDbContext(
             .HasForeignKey(task => task.QuizAttemptId)
             .OnDelete(DeleteBehavior.Restrict);
     }
+
+    private static void ConfigureExperimentEvent(ModelBuilder builder)
+    {
+        var entity = builder.Entity<ExperimentEvent>();
+
+        entity.HasIndex(item => item.EventId)
+            .IsUnique();
+
+        entity.HasIndex(item => new
+        {
+            item.ExperimentTaskId,
+            item.OccurredAtUtc
+        });
+
+        entity.Property(item => item.EventType)
+            .HasMaxLength(64)
+            .IsRequired();
+
+        entity.Property(item => item.LayoutState)
+            .HasMaxLength(100);
+
+        entity.HasOne(item => item.ExperimentTask)
+            .WithMany()
+            .HasForeignKey(item => item.ExperimentTaskId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static void ConfigureExperimentAdaptationLog(
+        ModelBuilder builder)
+    {
+        var entity = builder.Entity<ExperimentAdaptationLog>();
+
+        entity.HasIndex(item => item.ExperimentSessionId)
+            .IsUnique();
+
+        entity.Property(item => item.BeforeLayoutJson)
+            .HasColumnType("json")
+            .IsRequired();
+
+        entity.Property(item => item.ProposedLayoutJson)
+            .HasColumnType("json")
+            .IsRequired();
+
+        entity.Property(item => item.AfterLayoutJson)
+            .HasColumnType("json")
+            .IsRequired();
+
+        entity.HasOne(item => item.ExperimentSession)
+            .WithMany()
+            .HasForeignKey(item => item.ExperimentSessionId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+
 }

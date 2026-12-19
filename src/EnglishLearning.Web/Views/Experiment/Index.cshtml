@@ -1,4 +1,5 @@
-﻿@model EnglishLearning.Domain.Entities.ExperimentSession?
+﻿
+@model EnglishLearning.Domain.Entities.ExperimentSession?
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
 @using Microsoft.Extensions.Hosting
 @using EnglishLearning.Domain.Enums
@@ -14,6 +15,13 @@
         ExperimentPhase.Completed => "Đã hoàn thành",
         _ => "Chưa bắt đầu"
     };
+
+    int? nextQuizId = ViewData["NextQuizId"] is int quizId
+        ? quizId
+        : null;
+
+    string nextQuizLabel = ViewData["NextQuizLabel"] as string
+        ?? "Tiếp tục quiz";
 }
 
 <div class="section-heading">
@@ -33,7 +41,8 @@
         <h2>Bắt đầu phiên</h2>
 
         <p>
-            Nhấn nút bên dưới để tạo phiên trải nghiệm.
+            Bạn sẽ làm hai lượt quiz để làm quen,
+            tiếp tục với quiz đo lường và trả lời khảo sát.
         </p>
 
         <form asp-controller="Experiment"
@@ -41,8 +50,7 @@
               method="post"
               asp-antiforgery="true">
 
-            <button type="submit"
-                    class="btn">
+            <button type="submit" class="btn">
                 Bắt đầu
             </button>
         </form>
@@ -63,8 +71,7 @@
                   method="post"
                   asp-antiforgery="true">
 
-                <label for="test-mode"
-                       class="form-label">
+                <label for="test-mode" class="form-label">
                     Nhóm kiểm thử
                 </label>
 
@@ -92,8 +99,7 @@
                     </option>
                 </select>
 
-                <button type="submit"
-                        class="btn secondary">
+                <button type="submit" class="btn secondary">
                     Tạo phiên kiểm thử
                 </button>
             </form>
@@ -113,52 +119,103 @@ else
         @if (Model.Phase == ExperimentPhase.Familiarisation)
         {
             <p>
-                Mở quiz hiện có để làm quen với giao diện.
+                Hoàn thành hai lượt quiz để làm quen với giao diện.
+                Sau đó hệ thống sẽ chuyển sang bước tiếp theo.
             </p>
 
-            <a asp-controller="Home"
-               asp-action="Index"
-               class="btn">
-                Đến lớp học
-            </a>
+            @if (nextQuizId.HasValue)
+            {
+                <a asp-controller="Quiz"
+                   asp-action="Take"
+                   asp-route-id="@nextQuizId.Value"
+                   class="btn">
+                    @nextQuizLabel
+                </a>
+            }
+            else
+            {
+                <p>
+                    Hai lượt quiz làm quen đã hoàn thành
+                    hoặc chưa có quiz tiếp theo.
+                    Vui lòng tải lại phiên để cập nhật trạng thái.
+                </p>
+            }
         }
         else if (Model.Phase == ExperimentPhase.Adaptation)
         {
+            <h3>Đề xuất thay đổi giao diện</h3>
+
             <p>
-                Hệ thống đang chờ quyết định của bạn
-                trước khi chuyển sang bước tiếp theo.
+                Hệ thống đề xuất sắp xếp lại giao diện.
+                Bạn có muốn áp dụng thay đổi không?
             </p>
+
+            <form asp-controller="Experiment"
+                  asp-action="DecideAdaptation"
+                  method="post"
+                  asp-antiforgery="true">
+
+                <div class="actions">
+                    <button type="submit"
+                            name="accepted"
+                            value="true"
+                            class="btn">
+                        Accept — Áp dụng
+                    </button>
+
+                    <button type="submit"
+                            name="accepted"
+                            value="false"
+                            class="btn secondary">
+                        Reject — Giữ bố cục
+                    </button>
+                </div>
+            </form>
         }
         else if (Model.Phase == ExperimentPhase.Measurement)
         {
             <p>
-                Bạn đã chuyển sang bước tiếp theo.
-                Mở lại quiz hiện có để tiếp tục.
+                Tiếp tục với quiz đo lường của phiên trải nghiệm.
+                Sau khi hoàn thành, bạn có thể trả lời khảo sát.
             </p>
 
-            <a asp-controller="Home"
-               asp-action="Index"
-               class="btn">
-                Đến lớp học
-            </a>
+            @if (nextQuizId.HasValue)
+            {
+                <a asp-controller="Quiz"
+                   asp-action="Take"
+                   asp-route-id="@nextQuizId.Value"
+                   class="btn">
+                    @nextQuizLabel
+                </a>
+            }
+            else
+            {
+                <p>
+                    Chưa xác định được quiz đo lường.
+                    Vui lòng kiểm tra trạng thái tác vụ của phiên.
+                </p>
+            }
         }
         else if (Model.Phase == ExperimentPhase.Completed)
         {
-            <a asp-controller="ExperimentSurvey"
-               asp-action="Index"
-               class="btn">
-                Khảo sát sau trải nghiệm
-            </a>
-
             <p>
-                Phiên trải nghiệm đã hoàn thành.
+                Bạn đã hoàn thành phần quiz của phiên trải nghiệm.
+                Hãy trả lời khảo sát để ghi nhận đánh giá của bạn.
             </p>
 
-            <a asp-controller="Dashboard"
-               asp-action="Index"
-               class="btn secondary">
-                Xem tiến độ
-            </a>
+            <div class="actions">
+                <a asp-controller="ExperimentSurvey"
+                   asp-action="Index"
+                   class="btn">
+                    Khảo sát sau trải nghiệm
+                </a>
+
+                <a asp-controller="Dashboard"
+                   asp-action="Index"
+                   class="btn secondary">
+                    Xem tiến độ
+                </a>
+            </div>
         }
     </div>
 
@@ -185,22 +242,23 @@ else
                 <dt>Quyết định phê duyệt</dt>
                 <dd>
                     @(Model.AdaptationAccepted.HasValue
-                                ? (Model.AdaptationAccepted.Value
-                                ? "Accept"
-                                : "Reject")
-                                : "Chưa quyết định hoặc không cần hỏi")
-        </dd>
-    </dl>
-</div>
+                        ? (Model.AdaptationAccepted.Value
+                            ? "Accept"
+                            : "Reject")
+                        : "Chưa quyết định hoặc không cần hỏi")
+                </dd>
+            </dl>
+        </div>
 
-@if (Model.Phase == ExperimentPhase.Familiarisation)
+        @if (Model.Phase == ExperimentPhase.Familiarisation)
         {
             <div class="word-card">
                 <h2>Kiểm tra adaptation</h2>
 
                 <p>
                     Nút thử dành cho phát triển.
-                    Chưa thay thế quy trình làm quen chính thức.
+                    Khi kiểm tra quy trình đầy đủ,
+                    hãy hoàn thành hai lượt quiz làm quen.
                 </p>
 
                 <form asp-controller="Experiment"
@@ -208,43 +266,9 @@ else
                       method="post"
                       asp-antiforgery="true">
 
-                    <button type="submit"
-                            class="btn">
+                    <button type="submit" class="btn secondary">
                         Kích hoạt adaptation thử
                     </button>
-                </form>
-            </div>
-        }
-        else if (Model.Phase == ExperimentPhase.Adaptation)
-        {
-            <div class="word-card">
-                <h2>Đề xuất thay đổi giao diện</h2>
-
-                <p>
-                    Hệ thống đề xuất sắp xếp lại giao diện.
-                    Bạn có muốn áp dụng thay đổi không?
-                </p>
-
-                <form asp-controller="Experiment"
-                      asp-action="DecideAdaptation"
-                      method="post"
-                      asp-antiforgery="true">
-
-                    <div class="actions">
-                        <button type="submit"
-                                name="accepted"
-                                value="true"
-                                class="btn">
-                            Accept — Áp dụng
-                        </button>
-
-                        <button type="submit"
-                                name="accepted"
-                                value="false"
-                                class="btn secondary">
-                            Reject — Giữ bố cục
-                        </button>
-                    </div>
                 </form>
             </div>
         }

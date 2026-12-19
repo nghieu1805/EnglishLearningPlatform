@@ -190,6 +190,17 @@ else
                                     Sửa
                                 </a>
 
+                                @if (isAdmin && !topic.IsPublished)
+                                {
+                                    <form asp-controller="Admin"
+                                          asp-action="PublishTopic"
+                                          method="post"
+                                          asp-antiforgery="true">
+                                        <input type="hidden" name="id" value="@topic.Id" />
+                                        <button class="btn" type="submit">Xuất bản</button>
+                                    </form>
+                                }
+
                                 @if (isAdmin)
                                 {
                                     <form asp-controller="Admin"

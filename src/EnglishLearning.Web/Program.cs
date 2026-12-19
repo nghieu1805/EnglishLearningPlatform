@@ -5,17 +5,31 @@ using EnglishLearning.Infrastructure.Identity;
 using EnglishLearning.Infrastructure.Repositories;
 using EnglishLearning.Web.Services;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+var demoMode = new DemoMode(builder.Configuration, builder.Environment);
+builder.Services.AddSingleton(demoMode);
+if (demoMode.Enabled && (!builder.Environment.IsDevelopment()
+    || args.Contains("--seed") || args.Contains("--reset-admin-password")
+    || args.Contains("--provision-demo")))
+    throw new InvalidOperationException("Demo Mode requires Development and cannot run administrative commands.");
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<DemoMemory>();
+builder.Services.AddScoped<DemoRequest>();
+builder.Services.AddScoped<DemoExperiment>();
+if (demoMode.Enabled)
+    builder.Services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
 
 // Cấu hình nơi lưu khóa Data Protection.
 var dataProtectionKeysPath =
     builder.Configuration["DataProtection:KeysPath"];
 
-if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
+if (!demoMode.Enabled && !string.IsNullOrWhiteSpace(dataProtectionKeysPath))
 {
     Directory.CreateDirectory(dataProtectionKeysPath);
 
@@ -23,7 +37,7 @@ if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
         .AddDataProtection()
         .PersistKeysToFileSystem(
             new DirectoryInfo(dataProtectionKeysPath))
-        .SetApplicationName("EnglishLearningPlatform");
+        .SetApplicationName(demoMode.Enabled ? "EnglishLearningPlatform.Demo" : "EnglishLearningPlatform");
 }
 
 // Cấu hình kết nối MySQL.
@@ -35,10 +49,13 @@ builder.Services.AddScoped<ExperimentSurveyService>();
 builder.Services.AddScoped<ExperimentResultService>();
 builder.Services.AddDbContext<ApplicationDbContext>(
     options =>
+    {
+        if (demoMode.Enabled) options.AddInterceptors(new DemoWriteProtection(), new DemoSaveProtection(), new DemoReadOnlyConnection());
         options.UseMySql(
             connection,
             new MySqlServerVersion(
-                new Version(8, 0, 0))));
+                new Version(8, 0, 0)));
+    });
 
 // Cấu hình tài khoản và phân quyền.
 builder.Services
@@ -61,6 +78,14 @@ builder.Services
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddDefaultTokenProviders();
 
+if (demoMode.Enabled)
+    builder.Services.AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme = DemoMemory.Scheme;
+        options.DefaultChallengeScheme = DemoMemory.Scheme;
+        options.DefaultForbidScheme = DemoMemory.Scheme;
+    }).AddScheme<AuthenticationSchemeOptions, DemoAuthenticationHandler>(DemoMemory.Scheme, _ => { });
+
 // Cấu hình cookie đăng nhập.
 builder.Services.ConfigureApplicationCookie(
     options =>
@@ -68,7 +93,7 @@ builder.Services.ConfigureApplicationCookie(
         options.LoginPath = "/Account/Login";
         options.AccessDeniedPath = "/Account/Denied";
 
-        options.Cookie.Name = "EApp.Auth";
+        options.Cookie.Name = demoMode.Enabled ? "ULEARN.Demo.Auth" : "EApp.Auth";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
 
@@ -82,9 +107,10 @@ builder.Services.ConfigureApplicationCookie(
     });
 
 // Đăng ký repository.
-builder.Services.AddScoped<
-    ILearningRepository,
-    LearningRepository>();
+builder.Services.AddScoped<LearningRepository>();
+builder.Services.AddScoped<ILearningRepository>(services => demoMode.Enabled
+    ? new DemoLearningRepository(services.GetRequiredService<LearningRepository>(), services.GetRequiredService<DemoRequest>())
+    : services.GetRequiredService<LearningRepository>());
 
 // Đăng ký các service.
 // Các service này dùng chung ApplicationDbContext trong mỗi request.
@@ -92,6 +118,7 @@ builder.Services.AddScoped<QuizService>();
 builder.Services.AddScoped<ExperimentService>();
 builder.Services.AddScoped<ExperimentTaskService>();
 builder.Services.AddScoped<VocabularyImportService>();
+builder.Services.AddScoped<QuizQuestionImportService>();
 
 // Cấu hình API từ điển.
 builder.Services.AddHttpClient<DictionaryApiService>(
@@ -119,9 +146,24 @@ builder.Services.AddControllersWithViews(
     });
 
 var app = builder.Build();
-
+if (demoMode.Enabled)
+{
+    app.Use(async (context, next) =>
+    {
+        if (!demoMode.Allows(context)) { context.Response.StatusCode = 404; return; }
+        await next();
+    });
+}
+else if (args.Contains("--provision-demo"))
+    throw new InvalidOperationException("Demo database provisioning has been removed. Use Start-ULEARN-Demo.bat.");
+Console.WriteLine("===== RESEARCH DIAGNOSTICS =====");
+Console.WriteLine($"Environment: {app.Environment.EnvironmentName}");
+Console.WriteLine($"Seed argument: {args.Contains("--seed")}");
+Console.WriteLine($"Database: {new MySqlConnector.MySqlConnectionStringBuilder(connection).Database}");
+Console.WriteLine($"MySQL User: {new MySqlConnector.MySqlConnectionStringBuilder(connection).UserID}");
+Console.WriteLine("================================");
 // Tự động áp dụng migration khi cấu hình được bật.
-if (builder.Configuration.GetValue<bool>(
+if (!demoMode.Enabled && builder.Configuration.GetValue<bool>(
         "Database:MigrateOnStartup"))
 {
     using var migrationScope = app.Services.CreateScope();
@@ -196,6 +238,21 @@ if (args.Contains("--reset-admin-password"))
 if (args.Contains("--seed"))
 {
     using var seedScope = app.Services.CreateScope();
+    Console.WriteLine("BAT DAU SEED");
+
+    Console.WriteLine(
+        "AdminEmail configured: " +
+        !string.IsNullOrWhiteSpace(
+            builder.Configuration["Seed:AdminEmail"]));
+
+    Console.WriteLine(
+        "AdminPassword configured: " +
+        !string.IsNullOrWhiteSpace(
+            builder.Configuration["Seed:AdminPassword"]));
+
+    Console.WriteLine(
+        "DemoContent: " +
+        builder.Configuration.GetValue<bool>("Seed:DemoContent"));
 
     await DbSeeder.SeedAsync(
         seedScope.ServiceProvider
@@ -213,7 +270,7 @@ if (args.Contains("--seed"))
 
         builder.Configuration.GetValue<bool>(
             "Seed:DemoContent"));
-
+    Console.WriteLine("SEED HOAN TAT");
     return;
 }
 
@@ -258,6 +315,29 @@ app.UseStaticFiles();
 app.UseRouting();
 
 app.UseAuthentication();
+
+if (demoMode.Enabled)
+{
+    app.Use(async (context, next) =>
+    {
+        var action = context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();
+        if (action?.ControllerName == "Account"
+            && !(action.ActionName is "QuickDemoLogin" or "Logout" or "Denied"
+                || (HttpMethods.IsGet(context.Request.Method) && action.ActionName == "Login")))
+        {
+            context.Response.StatusCode = 403;
+            await context.Response.WriteAsync("Account changes are disabled in Demo Mode. Use Start-ULEARN.bat for normal login and registration.");
+            return;
+        }
+        // Serialize a student's submissions, decisions and metrics, including duplicate requests.
+        var student = context.RequestServices.GetRequiredService<DemoRequest>().Student;
+        if (student is null) { await next(); return; }
+        context.Response.Headers.CacheControl = "no-store";
+        await student.Gate.WaitAsync(context.RequestAborted);
+        try { await next(); }
+        finally { student.Gate.Release(); }
+    });
+}
 
 app.UseAuthorization();
 

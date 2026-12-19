@@ -71,6 +71,91 @@ namespace EnglishLearning.Infrastructure.Migrations
                     b.ToTable("Exercises");
                 });
 
+            modelBuilder.Entity("EnglishLearning.Domain.Entities.ExperimentAdaptationLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("AdaptationApplied")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("AfterLayoutJson")
+                        .IsRequired()
+                        .HasColumnType("json");
+
+                    b.Property<string>("BeforeLayoutJson")
+                        .IsRequired()
+                        .HasColumnType("json");
+
+                    b.Property<bool>("ConfirmationRequired")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("ExperimentSessionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ProposedLayoutJson")
+                        .IsRequired()
+                        .HasColumnType("json");
+
+                    b.Property<DateTime>("RecordedAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("SubmitMoved")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool?>("UserAccepted")
+                        .HasColumnType("tinyint(1)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExperimentSessionId")
+                        .IsUnique();
+
+                    b.ToTable("ExperimentAdaptationLogs");
+                });
+
+            modelBuilder.Entity("EnglishLearning.Domain.Entities.ExperimentEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("ClientElapsedMilliseconds")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("ExperimentTaskId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LayoutState")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventId")
+                        .IsUnique();
+
+                    b.HasIndex("ExperimentTaskId", "OccurredAtUtc");
+
+                    b.ToTable("ExperimentEvents");
+                });
+
             modelBuilder.Entity("EnglishLearning.Domain.Entities.ExperimentSession", b =>
                 {
                     b.Property<int>("Id")
@@ -131,10 +216,61 @@ namespace EnglishLearning.Infrastructure.Migrations
                     b.Property<int>("LayoutSatisfactionRating")
                         .HasColumnType("int");
 
+                    b.Property<int?>("Mc1Answer")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Mc2Answer")
+                        .HasColumnType("int");
+
                     b.Property<int>("OverallSatisfactionRating")
                         .HasColumnType("int");
 
                     b.Property<int>("PredictabilityRating")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Q10Rating")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Q11Rating")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Q12Rating")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Q13Rating")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Q14Rating")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Q15Rating")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Q1Rating")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Q2Rating")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Q3Rating")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Q4Rating")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Q5Rating")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Q6Rating")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Q7Rating")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Q8Rating")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Q9Rating")
                         .HasColumnType("int");
 
                     b.Property<int>("SubmitFindabilityRating")
@@ -164,6 +300,9 @@ namespace EnglishLearning.Infrastructure.Migrations
 
                     b.Property<DateTime?>("AllQuestionsAnsweredAtUtc")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<long?>("AllQuestionsAnsweredElapsedMilliseconds")
+                        .HasColumnType("bigint");
 
                     b.Property<Guid>("AttemptToken")
                         .HasColumnType("char(36)");
@@ -197,6 +336,9 @@ namespace EnglishLearning.Infrastructure.Migrations
 
                     b.Property<bool>("SubmitMoved")
                         .HasColumnType("tinyint(1)");
+
+                    b.Property<long?>("SubmitStartedElapsedMilliseconds")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("TaskNumber")
                         .HasColumnType("int");
@@ -824,6 +966,28 @@ namespace EnglishLearning.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Topic");
+                });
+
+            modelBuilder.Entity("EnglishLearning.Domain.Entities.ExperimentAdaptationLog", b =>
+                {
+                    b.HasOne("EnglishLearning.Domain.Entities.ExperimentSession", "ExperimentSession")
+                        .WithMany()
+                        .HasForeignKey("ExperimentSessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ExperimentSession");
+                });
+
+            modelBuilder.Entity("EnglishLearning.Domain.Entities.ExperimentEvent", b =>
+                {
+                    b.HasOne("EnglishLearning.Domain.Entities.ExperimentTask", "ExperimentTask")
+                        .WithMany()
+                        .HasForeignKey("ExperimentTaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ExperimentTask");
                 });
 
             modelBuilder.Entity("EnglishLearning.Domain.Entities.ExperimentSession", b =>

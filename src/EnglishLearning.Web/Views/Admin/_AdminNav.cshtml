@@ -14,7 +14,7 @@
 
         <a asp-controller="Admin"
            asp-action="Index"
-           class="@(currentAction == "Index" ? "active" : null)">
+           class="admin-nav-link @(currentAction == "Index" ? "active" : null)">
             Tổng quan
         </a>
 
@@ -22,13 +22,13 @@
         {
             <a asp-controller="Admin"
                asp-action="Users"
-               class="@(currentAction == "Users" ? "active" : null)">
+               class="admin-nav-link @(currentAction == "Users" ? "active" : null)">
                 Người dùng
             </a>
 
             <a asp-controller="Admin"
                asp-action="Grades"
-               class="@(currentAction == "Grades" ||
+               class="admin-nav-link @(currentAction == "Grades" ||
                                         currentAction == "EditGrade"
                                   ? "active"
                                   : null)">
@@ -38,7 +38,7 @@
 
         <a asp-controller="Admin"
            asp-action="Topics"
-           class="@(currentAction == "Topics" ||
+           class="admin-nav-link @(currentAction == "Topics" ||
                                 currentAction == "EditTopic"
                           ? "active"
                           : null)">
@@ -47,7 +47,7 @@
 
         <a asp-controller="Admin"
            asp-action="TopicSources"
-           class="@(currentAction == "TopicSources" ||
+           class="admin-nav-link @(currentAction == "TopicSources" ||
                             currentAction == "EditTopicSource"
                       ? "active"
                       : null)">
@@ -56,7 +56,7 @@
 
         <a asp-controller="Admin"
            asp-action="Vocabularies"
-           class="@(currentAction == "Vocabularies" ||
+           class="admin-nav-link @(currentAction == "Vocabularies" ||
                             currentAction == "EditVocabulary"
                       ? "active"
                       : null)">
@@ -65,7 +65,7 @@
 
         <a asp-controller="Admin"
            asp-action="VocabularyExamples"
-           class="@(currentAction == "VocabularyExamples" ||
+           class="admin-nav-link @(currentAction == "VocabularyExamples" ||
                             currentAction == "EditVocabularyExample"
                       ? "active"
                       : null)">
@@ -74,7 +74,7 @@
 
         <a asp-controller="Admin"
            asp-action="VocabularyAudios"
-           class="@(currentAction == "VocabularyAudios" ||
+           class="admin-nav-link @(currentAction == "VocabularyAudios" ||
                             currentAction == "EditVocabularyAudio"
                       ? "active"
                       : null)">
@@ -83,7 +83,7 @@
 
         <a asp-controller="Admin"
            asp-action="Exercises"
-           class="@(currentAction == "Exercises" ||
+           class="admin-nav-link @(currentAction == "Exercises" ||
                             currentAction == "EditExercise" ||
                             currentAction == "QuizDetails"
                       ? "active"
@@ -93,7 +93,7 @@
 
         <a asp-controller="Admin"
            asp-action="Questions"
-           class="@(currentAction == "Questions" ||
+           class="admin-nav-link @(currentAction == "Questions" ||
                             currentAction == "EditQuestion"
                       ? "active"
                       : null)">
@@ -102,7 +102,7 @@
 
         <a asp-controller="Admin"
            asp-action="Answers"
-           class="@(currentAction == "Answers" ||
+           class="admin-nav-link @(currentAction == "Answers" ||
                             currentAction == "EditAnswer"
                       ? "active"
                       : null)">
@@ -113,7 +113,7 @@
         {
             <a asp-controller="Admin"
                asp-action="ImportVocabularies"
-               class="@(currentAction == "ImportVocabularies"
+               class="admin-nav-link admin-nav-import @(currentAction == "ImportVocabularies"
                                   ? "active"
                                   : null)">
         Import CSV

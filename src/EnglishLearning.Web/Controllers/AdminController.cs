@@ -17,7 +17,8 @@ namespace EnglishLearning.Web.Controllers;
 public class AdminController(
     ApplicationDbContext db,
     UserManager<ApplicationUser> userManager,
-    VocabularyImportService vocabularyImportService) : Controller
+    VocabularyImportService vocabularyImportService,
+    QuizQuestionImportService quizQuestionImportService) : Controller
 {
     public async Task<IActionResult> Index()
     {
@@ -697,8 +698,21 @@ public class AdminController(
 
     [Authorize(Roles = "Admin")]
     [HttpGet]
-    public IActionResult ImportVocabularies()
+    public async Task<IActionResult> ImportVocabularies()
     {
+        ViewBag.Quizzes = new SelectList(
+            await db.Exercises
+                .AsNoTracking()
+                .OrderBy(exercise => exercise.Title)
+                .Select(exercise => new
+                {
+                    exercise.Id,
+                    exercise.Title
+                })
+                .ToListAsync(),
+            "Id",
+            "Title");
+
         return View(
             new VocabularyImportResultViewModel());
     }
@@ -1089,6 +1103,23 @@ public class AdminController(
             ? "Đã lưu chủ đề."
             : "Đã lưu chủ đề. Admin sẽ kiểm tra và xuất bản.";
 
+        return RedirectToAction(nameof(Topics));
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> PublishTopic(int id)
+    {
+        var topic = await db.Topics.FindAsync(id);
+        if (topic is null)
+        {
+            return NotFound();
+        }
+
+        topic.IsPublished = true;
+        await db.SaveChangesAsync();
+        TempData["Message"] = $"Đã xuất bản chủ đề {topic.Name}.";
         return RedirectToAction(nameof(Topics));
     }
 
@@ -2088,6 +2119,85 @@ public class AdminController(
 
         return View(model);
     }
+
+    [HttpGet]
+    public async Task<IActionResult> ImportQuizQuestions(int exerciseId)
+    {
+        var exercise = await db.Exercises
+            .AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == exerciseId);
+        if (exercise is null)
+        {
+            return NotFound();
+        }
+
+        return View(new QuizQuestionImportViewModel
+        {
+            ExerciseId = exercise.Id,
+            ExerciseTitle = exercise.Title
+        });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    public async Task<IActionResult> ImportQuizQuestions(
+        QuizQuestionImportUploadViewModel input,
+        CancellationToken cancellationToken)
+    {
+        bool shouldImport = string.Equals(
+            input.Mode?.Trim(), "import", StringComparison.OrdinalIgnoreCase);
+
+        try
+        {
+            var result = await quizQuestionImportService.ProcessAsync(
+                input.ExerciseId, input.File, shouldImport, cancellationToken);
+
+            if (result.WasImported)
+            {
+                TempData["Message"] =
+                    $"Đã import {result.ImportedRows} câu hỏi cùng đáp án.";
+                return RedirectToAction(nameof(QuizDetails),
+                    new { id = input.ExerciseId });
+            }
+
+            return View(result);
+        }
+        catch (DbUpdateException)
+        {
+            ModelState.AddModelError(string.Empty,
+                "Không thể lưu dữ liệu CSV vào quiz.");
+            var exercise = await db.Exercises
+                .AsNoTracking()
+                .Where(item => item.Id == input.ExerciseId)
+                .Select(item => item.Title)
+                .FirstOrDefaultAsync(cancellationToken);
+            return View(new QuizQuestionImportViewModel
+            {
+                ExerciseId = input.ExerciseId,
+                ExerciseTitle = exercise ?? string.Empty,
+                File = input.File
+            });
+        }
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpGet]
+    public async Task<IActionResult> DownloadQuizQuestionTemplate(int exerciseId)
+    {
+        if (!await db.Exercises.AnyAsync(item => item.Id == exerciseId))
+        {
+            return NotFound();
+        }
+
+        const string csv = "Prompt,Answer1,Answer2,Answer3,Answer4,CorrectAnswer\r\n" +
+            "What is the meaning of 'student'?,học sinh,giáo viên,bác sĩ,,1\r\n";
+        byte[] content = Encoding.UTF8.GetPreamble()
+            .Concat(Encoding.UTF8.GetBytes(csv)).ToArray();
+        return File(content, "text/csv; charset=utf-8",
+            "quiz-question-import-template.csv");
+    }
+
     [HttpPost]
     public async Task<IActionResult> EditExercise(
         [Bind("Id,TopicId,Title")] Exercise input)

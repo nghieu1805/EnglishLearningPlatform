@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EnglishLearning.Web.Services;
 
-public class ExperimentTaskService(ApplicationDbContext db)
+public class ExperimentTaskService(ApplicationDbContext db, DemoRequest? demo = null, DemoExperiment? demoExperiment = null)
 {
     public async Task<ExperimentTask?> StartOrResumeAsync(
         string userId,
@@ -14,6 +14,12 @@ public class ExperimentTaskService(ApplicationDbContext db)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
 
+        if (demo?.Student is not null)
+        {
+            var exercise = await db.Exercises.AsNoTracking().SingleOrDefaultAsync(item => item.Id == exerciseId, cancellationToken)
+                ?? throw new InvalidOperationException("Không tìm thấy bài kiểm tra.");
+            return demoExperiment!.Start(userId, exercise);
+        }
         var session = await db.ExperimentSessions
             .AsNoTracking()
             .SingleOrDefaultAsync(
@@ -146,6 +152,8 @@ public class ExperimentTaskService(ApplicationDbContext db)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
 
+        if (demo?.Student is not null) return demoExperiment!.Owned(userId, attemptToken);
+
         return await db.ExperimentTasks
             .AsNoTracking()
             .SingleOrDefaultAsync(
@@ -162,6 +170,8 @@ public class ExperimentTaskService(ApplicationDbContext db)
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+
+        if (demo?.Student is not null) { demoExperiment!.Complete(userId, attemptToken, quizAttemptId); return; }
 
         // Nếu controller đã mở transaction thì dùng transaction đó.
         await using var transaction =
@@ -217,15 +227,23 @@ public class ExperimentTaskService(ApplicationDbContext db)
 
             // Thời gian từ lần đầu chọn đủ đáp án đến khi hoàn thành.
             // Để null nếu chưa nhận được mốc thời gian từ trình duyệt.
-            long? timeToSubmit =
-                task.AllQuestionsAnsweredAtUtc.HasValue
-                    ? Math.Max(
-                        0L,
-                        (long)(
-                            completedAt -
-                            task.AllQuestionsAnsweredAtUtc.Value)
-                        .TotalMilliseconds)
-                    : null;
+          
+long? timeToSubmit = null;
+
+if (task.AllQuestionsAnsweredElapsedMilliseconds.HasValue &&
+    task.SubmitStartedElapsedMilliseconds.HasValue)
+{
+    var elapsed =
+        task.SubmitStartedElapsedMilliseconds.Value -
+        task.AllQuestionsAnsweredElapsedMilliseconds.Value;
+
+    if (elapsed >= 0 &&
+        elapsed <= 86_400_000)
+    {
+        timeToSubmit = elapsed;
+    }
+}
+
 
             var updatedRows = await db.ExperimentTasks
                 .Where(item =>
@@ -266,8 +284,7 @@ public class ExperimentTaskService(ApplicationDbContext db)
             }
         }
 
-        var now = DateTime.UtcNow;
-
+var now = DateTime.UtcNow;
         if (task.Phase == ExperimentPhase.Familiarisation)
         {
             var completedCount = await db.ExperimentTasks
@@ -281,40 +298,57 @@ public class ExperimentTaskService(ApplicationDbContext db)
                         item.QuizAttemptId != null,
                     cancellationToken);
 
-            if (completedCount >= 2)
-            {
-                var session = await db.ExperimentSessions
-                    .AsNoTracking()
-                    .SingleAsync(
-                        item =>
-                            item.Id == task.ExperimentSessionId,
-                        cancellationToken);
+           
+if (completedCount >= 2)
+{
+    var session = await db.ExperimentSessions
+        .AsNoTracking()
+        .SingleAsync(
+            item => item.Id == task.ExperimentSessionId,
+            cancellationToken);
 
-                var requiresApproval =
-                    ExperimentService.RequiresApproval(session.Mode);
+    var requiresApproval =
+        ExperimentService.RequiresApproval(session.Mode);
 
-                await db.ExperimentSessions
-                    .Where(item =>
-                        item.Id == session.Id &&
-                        item.Phase ==
-                            ExperimentPhase.Familiarisation)
-                    .ExecuteUpdateAsync(
-                        setters => setters
-                            .SetProperty(
-                                item => item.Phase,
-                                requiresApproval
-                                    ? ExperimentPhase.Adaptation
-                                    : ExperimentPhase.Measurement)
-                            .SetProperty(
-                                item => item.AdaptationApplied,
-                                !requiresApproval)
-                            .SetProperty(
-                                item => item.AdaptationAppliedAtUtc,
-                                requiresApproval
-                                    ? (DateTime?)null
-                                    : now),
-                        cancellationToken);
-            }
+    var submitFixed =
+        ExperimentService.IsSubmitFixed(session.Mode);
+
+    var adaptationLog = ExperimentService.NewAdaptationLog(session, now);
+
+    // Với A/C, áp dụng ngay sau hai lượt làm quen.
+    // Với B/D, chỉ chuyển sang chờ xác nhận.
+
+    var transitionedRows = await db.ExperimentSessions
+        .Where(item =>
+            item.Id == session.Id &&
+            item.Phase == ExperimentPhase.Familiarisation)
+        .ExecuteUpdateAsync(
+            setters => setters
+                .SetProperty(
+                    item => item.Phase,
+                    requiresApproval
+                        ? ExperimentPhase.Adaptation
+                        : ExperimentPhase.Measurement)
+                .SetProperty(
+                    item => item.AdaptationApplied,
+                    !requiresApproval)
+                .SetProperty(
+                    item => item.AdaptationAppliedAtUtc,
+                    requiresApproval
+                        ? (DateTime?)null
+                        : now),
+            cancellationToken);
+
+    // Chỉ tạo log nếu yêu cầu này thực sự chuyển phase.
+    // Tránh tạo log trùng khi CompleteAsync được gọi lại.
+    if (transitionedRows > 0)
+    {
+        db.ExperimentAdaptationLogs.Add(adaptationLog);
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+}
+
         }
         else if (task.Phase == ExperimentPhase.Measurement)
         {

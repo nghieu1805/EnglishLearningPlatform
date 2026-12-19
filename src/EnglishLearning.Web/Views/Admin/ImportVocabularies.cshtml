@@ -21,6 +21,7 @@
         <h1>Import từ vựng bằng CSV</h1>
 
         <p>
+            Chủ đề và nguồn SGK/Unit chưa có sẽ được tạo tự động từ CSV.
             Kiểm tra dữ liệu trước, sau đó xác nhận Import.
         </p>
     </div>
@@ -112,15 +113,15 @@
                 </tr>
                 <tr>
                     <td>TopicName</td>
-                    <td>Tên chủ đề đã tồn tại</td>
+                    <td>Tên chủ đề; hệ thống tự tạo nếu chưa có trong lớp</td>
                 </tr>
                 <tr>
                     <td>Textbook</td>
-                    <td>Tên bộ SGK đã khai báo</td>
+                    <td>Tên bộ SGK; hệ thống tự tạo nguồn nếu chưa có</td>
                 </tr>
                 <tr>
                     <td>Unit</td>
-                    <td>Unit thuộc đúng nguồn SGK</td>
+                    <td>Unit thuộc nguồn SGK trong dòng CSV</td>
                 </tr>
                 <tr>
                     <td>Level</td>
@@ -137,6 +138,18 @@
             </tbody>
         </table>
     </div>
+</section>
+
+<section class="word-card">
+    <h2>Import câu hỏi Quiz</h2>
+    <p>Chọn quiz cần thêm câu hỏi, sau đó tải file CSV câu hỏi và đáp án.</p>
+    <form asp-controller="Admin" asp-action="ImportQuizQuestions" method="get" class="actions">
+        <label for="exerciseId">Quiz</label>
+        <select id="exerciseId" name="exerciseId" asp-items="ViewBag.Quizzes" required>
+            <option value="">— Chọn Quiz —</option>
+        </select>
+        <button class="btn" type="submit">Mở Import câu hỏi</button>
+    </form>
 </section>
 
 @if (Model.TotalRows > 0)
